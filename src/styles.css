@@ -1090,3 +1090,24 @@ body {
     margin-top: -7px;
   }
 }
+
+/* U&I logo mark */
+.mark.logo {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 10px 26px rgba(220, 40, 40, 0.35));
+}
+
+.brand .mark.logo {
+  width: 64px;
+  height: 64px;
+}

@@ -56,6 +56,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
+/** the real U&I mark, used on the title screen and the menus */
+function logoMark() {
+  const mark = el("div", "mark logo");
+  const img = el("img", "logo-img");
+  img.src = "/branding/uandi-logo.png";
+  img.alt = "U&I";
+  img.decoding = "async";
+  mark.appendChild(img);
+  return mark;
+}
+
 /* -------------------------------------------------------------------- types */
 
 export interface DialogueOptions {
@@ -179,7 +190,7 @@ export class UI {
     const inner = el("div", "title-inner");
 
     const brand = el("div", "brand");
-    const mark = el("div", "mark", "U&I");
+    const mark = logoMark();
     const brandText = el("div");
     brandText.append(el("div", "name", "U&I · Volunteer Onboarding"), el("div", "sub", "First day walkthrough"));
     brand.append(mark, brandText);
@@ -606,7 +617,7 @@ export class UI {
     const inner = el("div", "title-inner");
 
     const brand = el("div", "brand");
-    const mark = el("div", "mark", "U&I");
+    const mark = logoMark();
     const brandText = el("div");
     brandText.append(el("div", "name", "U&I · Volunteer Onboarding"), el("div", "sub", "First Class"));
     brand.append(mark, brandText);

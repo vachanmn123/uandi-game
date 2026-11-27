@@ -11,6 +11,7 @@ import {
 import { boardText, colorMat, glowMat, makeCanvasTexture, roundRect } from "./materials";
 import {
   makeLevelWall,
+  makeLogo,
   makeBookshelf,
   makeClock,
   makeDesk,
@@ -165,6 +166,9 @@ export function buildClassroom(scene: Scene, parent: TransformNode): RoomInfo {
   /* ----------------------------------------------------------- blackboard */
   // the level wall on the back wall, facing into the room
   makeLevelWall(scene, g, { at: [0, 1.95, -D / 2 + 0.2], width: 5.6, height: 1.9 });
+
+  // U&I mark beside it
+  makeLogo(scene, g, { at: [4.0, 2.3, -D / 2 + 0.16], rotationY: 0, width: 0.95 });
 
   /* --------------------------------------------------------------- posters */
   makePoster(scene, g, {

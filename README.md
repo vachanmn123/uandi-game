@@ -140,6 +140,13 @@ per-module imports so Rollup can tree-shake it.
 Debug: `?stage=arrival|meet|seating|play|debrief` jumps straight to a chapter (works
 in production too, handy for demos; it bypasses the save system and won't overwrite it).
 
+## Branding
+
+The U&I logo lives at `public/branding/uandi-logo.png` (plus pre-resized
+`uandi-64.png` / `uandi-180.png` for the favicon and apple-touch-icon). It is used
+on the title screen, in the pause/continue menus, and as a sign on the classroom
+wall — swap that one file to re-brand.
+
 ## Notes
 
 - All 3D art (characters, rooms, props, chalk board) is generated procedurally at

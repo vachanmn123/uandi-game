@@ -1,4 +1,4 @@
-import { Mesh, MeshBuilder, TransformNode, type Scene } from "@babylonjs/core";
+import { Color3, Mesh, MeshBuilder, StandardMaterial, Texture, TransformNode, type Scene } from "@babylonjs/core";
 import { boardText, colorMat, signPlane } from "./materials";
 
 const WOOD = "#b98455";
@@ -303,6 +303,39 @@ export function makeLevelWall(
   }
 
   return g;
+}
+
+/** The U&I mark as a wall sign. File textures need the same net 180deg as the
+ *  board, or the U&I wordmark renders mirrored. */
+export function makeLogo(
+  scene: Scene,
+  parent: TransformNode,
+  opts: { width?: number; at: [number, number, number]; rotationY: number },
+) {
+  const size = opts.width ?? 0.95;
+  const tex = new Texture("/branding/uandi-logo.png", scene);
+  tex.hasAlpha = true;
+  // only the vertical flip: the board also pre-mirrors its canvas, which a file
+  // texture does not, so flipping both axes here would turn the mark upside down
+  tex.vScale = -1;
+  tex.vOffset = 1;
+
+  const m = new StandardMaterial("uandiLogo", scene);
+  m.diffuseTexture = tex;
+  m.emissiveTexture = tex;
+  m.opacityTexture = tex;
+  m.diffuseColor = Color3.White();
+  m.emissiveColor = Color3.White();
+  m.specularColor = Color3.Black();
+  m.disableLighting = true;
+  m.backFaceCulling = false;
+
+  const plane = MeshBuilder.CreatePlane("uandiLogo", { width: size, height: size }, scene);
+  plane.material = m;
+  plane.parent = parent;
+  plane.position.set(...opts.at);
+  plane.rotation.y = opts.rotationY;
+  return plane;
 }
 
 export function makeWindow(scene: Scene, parent: TransformNode, at: [number, number, number], rotationY: number) {

@@ -23,6 +23,15 @@ Everything in the 3D scene — characters, classroom, corridor, props, the black
 and all wall text — is generated procedurally at runtime in `src/game/build/`.
 No external models or textures are used, so there is nothing else to license.
 
+## Branding
+
+`public/branding/uandi-logo.png` is the U&I logo (red roundel + "BE THE CHANGE"),
+supplied by the project owner. It is used on the title screen, the menus, the
+favicon / apple-touch-icon, and as a sign on the classroom wall.
+
+U&I is a registered charity; the mark belongs to them. This game is an unofficial
+fan-made onboarding demo — see the note at the bottom of this file.
+
 ## Music / voice
 
 None. Character dialogue is text; "voices" are the ambience clip above.
