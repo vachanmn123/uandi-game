@@ -1111,3 +1111,136 @@ body {
   width: 64px;
   height: 64px;
 }
+
+/* ---------------------------------------------------------- touch controls */
+.stick,
+.touch-btn {
+  display: none;
+}
+
+body.touch .stick {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  display: block;
+  pointer-events: auto;
+  background: rgba(10, 13, 20, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(10px);
+  touch-action: none;
+}
+
+body.touch .stick-thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+body.touch .touch-btn {
+  position: absolute;
+  right: 26px;
+  bottom: 42px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff;
+  background: var(--coral);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+  user-select: none;
+}
+
+body.touch .touch-btn:active {
+  transform: scale(0.94);
+  background: var(--coral-deep);
+}
+
+body.touch .hintline {
+  display: none;
+}
+
+/* --------------------------------------------------------------- mobile UI */
+@media (max-width: 760px) {
+  .title-inner h1 {
+    font-size: clamp(30px, 9vw, 44px);
+  }
+  .title-inner .lede {
+    font-size: 15px;
+  }
+  .setup {
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .setup-input {
+    width: 100%;
+    min-width: 0;
+  }
+  .setup-field {
+    flex: 1 1 140px;
+  }
+  .gender-btn {
+    padding: 11px 16px;
+    flex: 1;
+  }
+  .chapters {
+    display: none;
+  }
+  .dialogue {
+    width: calc(100vw - 24px);
+    bottom: 132px;
+    padding: 14px 16px;
+    border-radius: 16px;
+  }
+  .dialogue .text {
+    font-size: 15px;
+  }
+  .modal {
+    width: calc(100vw - 24px);
+    padding: 20px 18px;
+    max-height: calc(100vh - 140px);
+  }
+  .modal h2 {
+    font-size: 21px;
+  }
+  .roster {
+    top: 70px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 240px);
+  }
+  .prompt {
+    bottom: 150px;
+  }
+  .toasts {
+    top: 120px;
+  }
+  .topbar {
+    padding: 12px 14px;
+  }
+  .stage-badge .label {
+    font-size: 12.5px;
+  }
+  .objective {
+    display: none;
+  }
+  .kidgrid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+}

@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   build: {
-    target: "es2020",
+    target: "es2019",
     // Babylon is a big engine; split it out so game code stays cacheable
     chunkSizeWarningLimit: 6000, // the engine itself is ~5 MB; it is split and cached
     rollupOptions: {

@@ -1,17 +1,62 @@
 import "./styles.css";
 import { Game } from "./game/game";
 
-const canvas = document.getElementById("canvas") as HTMLCanvasElement | null;
-
-if (!canvas) {
-  throw new Error("Missing #canvas element");
+interface FatalHandler {
+  (title: string, detail?: string): void;
 }
 
-const game = new Game(canvas);
-game.start();
+declare global {
+  interface Window {
+    __uandiFatal?: FatalHandler;
+  }
+}
 
-// handy for poking at the scene from the console
-// SAFETY: diagnostics-only escape hatch. The window global has no declared
-// `uandi` property, and this is a dev convenience so the scene can be poked
-// from the console; nothing in the game reads it.
-(window as unknown as { uandi: Game }).uandi = game;
+const fatal: FatalHandler =
+  window.__uandiFatal ??
+  ((title, detail) => {
+    console.error(title, detail);
+  });
+
+/** WebGL is the one hard requirement; in-app browsers often block it. */
+function hasWebGL(): boolean {
+  try {
+    const probe = document.createElement("canvas");
+    return Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+/** Never let the canvas be zero-sized — a 0x0 canvas breaks WebGL init. */
+function sizeCanvas(canvas: HTMLCanvasElement) {
+  const w = Math.max(1, Math.floor(canvas.clientWidth || window.innerWidth));
+  const h = Math.max(1, Math.floor(canvas.clientHeight || window.innerHeight));
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+
+const canvas = document.getElementById("canvas");
+
+if (!(canvas instanceof HTMLCanvasElement)) {
+  fatal("This page is missing its canvas element.");
+} else if (!hasWebGL()) {
+  fatal(
+    "This browser can't run WebGL.",
+    "The game needs WebGL. In-app browsers (Instagram, WhatsApp, Facebook) usually block it — " +
+      "open this link in Safari or Chrome directly, and make sure hardware acceleration is on.",
+  );
+} else {
+  sizeCanvas(canvas);
+  window.addEventListener("resize", () => sizeCanvas(canvas));
+  window.addEventListener("orientationchange", () => window.setTimeout(() => sizeCanvas(canvas), 250));
+
+  try {
+    const game = new Game(canvas);
+    game.start();
+    // SAFETY: dev convenience only; the window global has no declared `uandi`.
+    (window as unknown as { uandi: Game }).uandi = game;
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    fatal("The game could not start.", `${error.message}\n\n${error.stack ?? ""}`);
+  }
+}

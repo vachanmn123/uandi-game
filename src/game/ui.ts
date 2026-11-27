@@ -180,7 +180,67 @@ export class UI {
     );
 
     this.hintEl.append(...richNodes("**WASD** move · **Shift** run · **E** interact · **Tab** kids · **M** mute"));
+    this.buildTouchControls();
     this.buildQuizShell();
+  }
+
+  /* ---------------------------------------------------------- touch controls */
+
+  /** on-screen stick + action button, so the game is playable without a keyboard */
+  private buildTouchControls() {
+    const coarse =
+      (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
+      "ontouchstart" in window;
+    if (!coarse) return;
+
+    document.body.classList.add("touch");
+
+    const pad = el("div", "stick");
+    const thumb = el("div", "stick-thumb");
+    pad.appendChild(thumb);
+
+    const radius = 54;
+    let active = false;
+
+    const move = (e: PointerEvent) => {
+      if (!active) return;
+      const r = pad.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const len = Math.hypot(dx, dy) || 1;
+      const clamped = Math.min(len, radius);
+      thumb.style.transform = `translate(${(dx / len) * clamped}px, ${(dy / len) * clamped}px)`;
+
+      const mag = clamped / radius;
+      // screen up is forward, so invert the vertical axis
+      this.input.setStick((dx / len) * mag, -(dy / len) * mag, mag > 0.82);
+    };
+
+    pad.addEventListener("pointerdown", (e) => {
+      active = true;
+      pad.setPointerCapture(e.pointerId);
+      move(e);
+    });
+    pad.addEventListener("pointermove", move);
+
+    const release = () => {
+      active = false;
+      thumb.style.transform = "translate(0px, 0px)";
+      this.input.clearStick();
+    };
+    pad.addEventListener("pointerup", release);
+    pad.addEventListener("pointercancel", release);
+    pad.addEventListener("pointerleave", release);
+
+    const action = el("button", "touch-btn");
+    action.textContent = "E";
+    action.setAttribute("aria-label", "Interact");
+    action.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      this.input.pressVirtual("KeyE");
+    });
+
+    this.root.append(pad, action);
   }
 
   /* ------------------------------------------------------------------ title */

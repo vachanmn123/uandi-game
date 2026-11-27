@@ -13,6 +13,9 @@ export class Input {
    * UI's poll interval — so polling `justDown` silently dropped key presses.
    */
   private uiDown = new Set<string>();
+
+  /** on-screen stick, for touch devices */
+  private stick = { x: 0, z: 0, run: false };
   blocked = false;
 
   constructor() {
@@ -71,6 +74,29 @@ export class Input {
     this.uiDown.clear();
   }
 
+  /** virtual joystick: x right, z forward, magnitude 0..1 */
+  setStick(x: number, z: number, run: boolean) {
+    this.stick.x = x;
+    this.stick.z = z;
+    this.stick.run = run;
+  }
+
+  clearStick() {
+    this.stick.x = 0;
+    this.stick.z = 0;
+    this.stick.run = false;
+  }
+
+  /** a tap on an on-screen button behaves like one key press */
+  pressVirtual(code: string) {
+    if (!this.down.has(code)) {
+      this.justDown.add(code);
+      this.uiDown.add(code);
+    }
+    this.down.add(code);
+    window.setTimeout(() => this.down.delete(code), 90);
+  }
+
   vector() {
     let x = 0;
     let z = 0;
@@ -78,11 +104,17 @@ export class Input {
     if (this.isDown("KeyS") || this.isDown("ArrowDown")) z -= 1;
     if (this.isDown("KeyD") || this.isDown("ArrowRight")) x += 1;
     if (this.isDown("KeyA") || this.isDown("ArrowLeft")) x -= 1;
+
+    if (!this.blocked && (this.stick.x !== 0 || this.stick.z !== 0)) {
+      x += this.stick.x;
+      z += this.stick.z;
+    }
+
     return { x, z };
   }
 
   running() {
-    return this.isDown("ShiftLeft") || this.isDown("ShiftRight");
+    return this.isDown("ShiftLeft") || this.isDown("ShiftRight") || (!this.blocked && this.stick.run);
   }
 
   endFrame() {

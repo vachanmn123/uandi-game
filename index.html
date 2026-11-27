@@ -12,37 +12,62 @@
     <meta property="og:description" content="A short interactive introduction to volunteering at a U&I class." />
     <meta property="og:image" content="/branding/uandi-180.png" />
     <script>
-      // Show a readable failure instead of a black screen (missing WebGL, etc).
+      // Surface real failures instead of a blank screen. Also exported so main.ts
+      // can report a missing-WebGL / init failure in the same styled box.
       (function () {
-        function show(msg, stack) {
-          if (document.getElementById("boot-error")) return;
+        function show(title, detail) {
+          var existing = document.getElementById("boot-error");
+          if (existing) existing.remove();
           var box = document.createElement("div");
           box.id = "boot-error";
           box.style.cssText =
-            "position:fixed;inset:0;z-index:9999;background:#0b0e14;color:#ff9d8a;" +
-            "padding:28px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;" +
-            "white-space:pre-wrap;overflow:auto";
+            "position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#0b0e14;color:#ff9d8a;" +
+            "padding:24px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow:auto";
           var h = document.createElement("div");
-          h.style.cssText = "color:#fbf7ef;font:700 17px/1.4 ui-rounded,system-ui,sans-serif;margin-bottom:14px";
-          h.textContent = "U&I · First Class could not start";
+          h.style.cssText = "color:#fbf7ef;font:700 17px/1.45 ui-rounded,system-ui,sans-serif;margin-bottom:12px";
+          h.textContent = "U&I · First Class";
+          var sub = document.createElement("div");
+          sub.style.cssText = "color:#fbf7ef;font:600 15px/1.5 ui-rounded,system-ui,sans-serif;margin-bottom:14px";
+          sub.textContent = title;
           var body = document.createElement("div");
-          body.textContent = String(msg) + (stack ? "\n\n" + stack : "");
+          body.textContent = detail ? String(detail) : "";
+          var env = document.createElement("div");
+          env.style.cssText = "margin-top:20px;color:#7f8794;font-size:11px;line-height:1.6";
+          env.textContent = navigator.userAgent;
           box.appendChild(h);
+          box.appendChild(sub);
           box.appendChild(body);
+          box.appendChild(env);
           document.body.appendChild(box);
         }
+
+        window.__uandiFatal = show;
+
         window.addEventListener("error", function (e) {
-          show(e.message || e.error, e.error && e.error.stack);
+          var where = e.filename ? e.filename + ":" + e.lineno + ":" + e.colno : "";
+          var detail = [e.error && e.error.stack ? e.error.stack : e.message, where]
+            .filter(Boolean)
+            .join("\n\n");
+          show("Something broke while starting up.", detail || String(e.message || "unknown error"));
         });
+
         window.addEventListener("unhandledrejection", function (e) {
           var r = e.reason;
-          show(r && r.message ? r.message : r, r && r.stack);
+          show(
+            "Something broke while starting up.",
+            (r && r.stack) || (r && r.message) || String(r)
+          );
         });
       })();
     </script>
   </head>
   <body>
     <canvas id="canvas" touch-action="none"></canvas>
+    <noscript>
+      <div style="position:fixed;inset:0;background:#0b0e14;color:#fbf7ef;padding:28px;font:600 16px/1.6 system-ui,sans-serif">
+        U&amp;I · First Class needs JavaScript and WebGL to run. Please enable JavaScript and open this page in Safari or Chrome.
+      </div>
+    </noscript>
     <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
