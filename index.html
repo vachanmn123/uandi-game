@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>U&amp;I · First Class</title>
+    <meta name="description" content="A short interactive introduction to volunteering at a U&I class." />
+    <script>
+      // Show a readable failure instead of a black screen (missing WebGL, etc).
+      (function () {
+        function show(msg, stack) {
+          if (document.getElementById("boot-error")) return;
+          var box = document.createElement("div");
+          box.id = "boot-error";
+          box.style.cssText =
+            "position:fixed;inset:0;z-index:9999;background:#0b0e14;color:#ff9d8a;" +
+            "padding:28px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;" +
+            "white-space:pre-wrap;overflow:auto";
+          var h = document.createElement("div");
+          h.style.cssText = "color:#fbf7ef;font:700 17px/1.4 ui-rounded,system-ui,sans-serif;margin-bottom:14px";
+          h.textContent = "U&I · First Class could not start";
+          var body = document.createElement("div");
+          body.textContent = String(msg) + (stack ? "\n\n" + stack : "");
+          box.appendChild(h);
+          box.appendChild(body);
+          document.body.appendChild(box);
+        }
+        window.addEventListener("error", function (e) {
+          show(e.message || e.error, e.error && e.error.stack);
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          var r = e.reason;
+          show(r && r.message ? r.message : r, r && r.stack);
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <canvas id="canvas" touch-action="none"></canvas>
+    <div id="ui"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
