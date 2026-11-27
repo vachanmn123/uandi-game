@@ -3,7 +3,7 @@
  * exist (see CREDITS.md) and a WebAudio synth fallback for UI blips, so the
  * game still has feedback if a file 404s.
  */
-type ClipName = "pop" | "menu" | "cheer" | "voices";
+type ClipName = "pop" | "menu" | "cheer" | "classroom";
 
 interface Clip {
   buffer: AudioBuffer;
@@ -34,7 +34,11 @@ export class Audio {
       this.load("pop", "/audio/3pops.ogg", { offset: 0, duration: 0.5, gain: 0.55 }),
       this.load("menu", "/audio/vgmenuhighlight.ogg", { gain: 0.35 }),
       this.load("cheer", "/audio/applause.mp3", { offset: 0.1, duration: 3.2, gain: 0.5 }),
-      this.load("voices", "/audio/children.mp3", { gain: 0.34 }),
+      // Distant classroom chatter. Rolled off at the source and mixed low so it
+      // reads as a room tone, not a wall of shouting kids. (The clip itself is
+      // quiet — ~-27 dBFS RMS — so 0.5 lands where the old loop's 0.34 did, a
+      // few dB softer.)
+      this.load("classroom", "/audio/classroom.mp3", { gain: 0.5 }),
     ]);
   }
 
@@ -126,10 +130,10 @@ export class Audio {
     this.blip(120 + Math.random() * 60, 0.05, "sine", 0.05);
   }
 
-  /** loop the children-voices clip quietly while a classroom is on screen */
+  /** loop the classroom-chatter clip quietly while a classroom is on screen */
   startAmbience() {
     if (!this.ctx || !this.master || this.ambience) return;
-    const clip = this.clips.get("voices");
+    const clip = this.clips.get("classroom");
     if (!clip) return;
     const src = this.ctx.createBufferSource();
     src.buffer = clip.buffer;

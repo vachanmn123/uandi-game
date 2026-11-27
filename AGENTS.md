@@ -305,8 +305,11 @@ Vercel, fully static. No env vars, no server, no database.
 - `vite.config.ts` — splits `@babylonjs` into its own chunk (app chunk ~145 kB,
   engine chunk ~5.1 MB / ~1.1 MB gzip). **Build target is `es2019`** so `?.`/`??`
   are transpiled (older Safari reports a parse error as `"Script error."`).
-- Audio is `public/audio/*` — the two long clips were re-encoded to mono MP3
-  (92 kB + 98 kB, down from 3 MB of WAV). Attribution in `CREDITS.md` is required
+- Audio is `public/audio/*` — the long clips were re-encoded to MP3 (92 kB
+  applause, 198 kB classroom ambience, down from 3 MB of WAV). The ambience
+  (`classroom.mp3`) is a 20 s gapless loop of children playing, high-passed at
+  110 Hz and low-passed at 7 kHz so it sits behind the dialogue instead of
+  screaming over it. Attribution in `CREDITS.md` is required
   (one is CC-BY).
 - Repo: `github.com/vachanmn123/uandi-game`. `git push origin HEAD` deploys if the
   Vercel project is connected.

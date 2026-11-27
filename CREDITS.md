@@ -1,19 +1,25 @@
 # Credits
 
-## Audio (OpenGameArt)
+## Audio
 
-All clips live in `public/audio/` so the game runs offline. The two long clips were
-re-encoded to mono MP3 (96 kbps) for the web — sources are the OpenGameArt links below.
+All clips live in `public/audio/` so the game runs offline. The long clips were
+re-encoded to MP3 for the web — sources are the links below.
 
 | File | Used for | Author | Licence | Source |
 | --- | --- | --- | --- | --- |
 | `applause.mp3` | cheering when a kid warms to you / end of game | **leezh** | CC-BY 3.0 | https://opengameart.org/content/applause |
-| `children.mp3` | quiet classroom ambience loop | **yaroslavnovikov** | CC0 | https://opengameart.org/content/children-voices |
+| `classroom.mp3` | quiet classroom ambience loop (children playing, distance-softened) | **Pixabay community** | [Pixabay Content Licence](https://pixabay.com/service/license-summary/) | https://pixabay.com/sound-effects/search/children/ |
 | `3pops.ogg` | UI / interaction blips (first 0.5s slice) | **wubitog** | CC0 | https://opengameart.org/content/3-pop-sounds |
 | `vgmenuhighlight.ogg` | menu hover tick | **fupi** | CC0 | https://opengameart.org/content/8bit-menu-highlight |
 
 CC-BY 3.0 requires attribution: the applause clip is by **leezh** from OpenGameArt.org.
-Everything else is CC0 (public domain) — credit given anyway.
+The classroom ambience is from Pixabay's free children sound effects — see
+<https://pixabay.com/sound-effects/search/children/>. Everything else is CC0 (public
+domain) — credit given anyway.
+
+The shipped `classroom.mp3` is a derived mix of that recording: high-passed at 110 Hz,
+low-passed at 7 kHz, limited, and crossfaded into a 20 s gapless loop so it sits behind
+the dialogue instead of screaming over it.
 
 If you swap any of these out, keep the attribution table accurate.
 
@@ -58,7 +64,6 @@ fan-made onboarding demo — see the note at the bottom of this file.
 ## Music / voice
 
 None. Character dialogue is text; "voices" are the ambience clip above.
-
 ## U&I information
 
 Volunteer facts shown in-game (2.5 hours/week, June–March, English/Math/Life Skills,
