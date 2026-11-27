@@ -165,7 +165,8 @@ export class SeatingStage extends Stage {
       density: 190,
       parent: this.root,
       position: [this.kitTable.x, 0.74, this.kitTable.z + 0.46],
-      rotationY: Math.PI,
+      // readable +Z faces the room (the table sits near the back wall)
+      rotationY: 0,
       draw: (ctx, w, h) => {
         ctx.fillStyle = "#fdf6e3";
         ctx.fillRect(0, 0, w, h);

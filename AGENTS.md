@@ -234,8 +234,13 @@ increases along local `+X`. Consequences:
 - `signPlane()` in `materials.ts` has a `flip: "u" | "v" | "none"` option. Signs on
   the back wall need `flip: "v"`; canvas-drawn chalk needed an extra canvas mirror
   on top. **Always verify text by screenshot after moving/adding a sign.**
-- **File textures** (`Texture`, e.g. the logo) only need the **v** flip. Adding
-  the u flip too rotates it 180° — the U&I logo rendered upside down that way.
+- **File textures** (`Texture`, e.g. the logo) need the **u** flip only (verified
+  by rendering the same PNG with none / u / v / u+v side by side and comparing).
+  A plane's `u` runs opposite to what a viewer on its `+Z` side expects, so
+  everything on a plane reads left-right mirrored. Canvas signs need **u and v**
+  on top of that, because `DynamicTexture.update(false)` also skips the v flip a
+  file texture gets from `invertY` — which is why every canvas wall sign is
+  currently upside down (`signPlane` only applies the u flip).
 - `backFaceCulling = false` means you see the back face (mirrored) instead of
   nothing — that's why mirroring appears rather than the mesh vanishing.
 

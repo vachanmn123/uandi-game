@@ -112,9 +112,10 @@ export class PlayStage extends Stage {
         draw: (ctx, w, h) => this.drawTile(ctx, w, h, "", "idle"),
       });
 
-      // DynamicTexture sampling is vertically flipped for these planes; undo it.
-      tex.vScale = -1;
-      tex.vOffset = 1;
+      // The mats lie face-up (mesh.rotation.x = PI/2), so the player reads them
+      // from the plane's BACK (-Z) side with their screen-up along world -Z —
+      // both mirrors cancel, and the drawing needs no uv flip. Adding a v flip
+      // here is what turned the mats 180deg (see signPlane for the wall case).
       const mat = new StandardMaterial(`tileM${i}`, this.game.scene);
       // diffuse+emissive is the combination that shows colour unlit
       mat.diffuseTexture = tex;

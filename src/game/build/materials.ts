@@ -66,12 +66,6 @@ export interface SignOptions {
   /** pixels per world unit for the backing texture */
   density?: number;
   unlit?: boolean;
-  /**
-   * Which axis to mirror so the text reads correctly. Babylon's plane UVs run
-   * opposite to screen-space for some wall orientations; signs on the back wall
-   * need "u", the rotated side-wall board needs "v".
-   */
-  flip?: "u" | "v" | "none";
 }
 
 export function makeCanvasTexture(scene: Scene, opts: SignOptions): DynamicTexture {
@@ -89,20 +83,28 @@ export function makeCanvasTexture(scene: Scene, opts: SignOptions): DynamicTextu
 }
 
 /** A flat plane showing a canvas drawing (posters, board writing, mat labels). */
+/** A flat plane showing a canvas drawing (posters, board writing, mat labels).
+ *
+ *  The drawing is mirrored on BOTH axes, which is what a canvas texture needs:
+ *  a plane's u axis runs opposite to what a viewer on its +Z side expects, and
+ *  `update(false)` below also skips the v flip that file textures get from
+ *  `invertY`. Measured by rendering the same drawing as none / u / v / u+v.
+ *
+ *  Consequence: **the sign reads correctly only from its local +Z**, so pass the
+ *  `rotationY` that turns that face into the room — 0 for the back wall, +PI/2
+ *  for the left wall, -PI/2 for the right, PI for the front. Getting this
+ *  backwards shows the mirrored back of the plane, which reads as upside down
+ *  AND back to front. */
 export function signPlane(
   scene: Scene,
   name: string,
   opts: SignOptions & { parent?: TransformNode; position?: [number, number, number]; rotationY?: number; rotationX?: number },
 ): Mesh {
   const tex = makeCanvasTexture(scene, opts);
-  const flip = opts.flip ?? "u";
-  if (flip === "u") {
-    tex.uScale = -1;
-    tex.uOffset = 1;
-  } else if (flip === "v") {
-    tex.vScale = -1;
-    tex.vOffset = 1;
-  }
+  tex.uScale = -1;
+  tex.uOffset = 1;
+  tex.vScale = -1;
+  tex.vOffset = 1;
   const m = new StandardMaterial(`${name}_m`, scene);
   // Verified variants: emissive-only renders white; diffuse+emissive is the
   // only combination that shows the texture's colour unlit.
@@ -120,7 +122,7 @@ export function signPlane(
   if (opts.parent) plane.parent = opts.parent;
   if (opts.position) plane.position.set(...opts.position);
   // Plane front face is -Z with u increasing along local +X, so a wall sign is
-  // readable when its normal points at the viewer (verified against
+  // readable when its local +Z points at the viewer (verified against
   // planeBuilder's UV layout, not guesswork).
   if (opts.rotationY !== undefined) plane.rotation.y = opts.rotationY;
   if (opts.rotationX !== undefined) plane.rotation.x = opts.rotationX;

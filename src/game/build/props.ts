@@ -175,6 +175,7 @@ export function makePoster(
   parent: TransformNode,
   opts: { width: number; height: number; position: [number, number, number]; rotationY: number; draw: Parameters<typeof signPlane>[2]["draw"] },
 ): Mesh {
+  // rotationY must turn the sign's readable (+Z) face into the room — see signPlane
   return signPlane(scene, "poster", {
     width: opts.width,
     height: opts.height,
@@ -206,7 +207,6 @@ export function makeNoticeBoard(scene: Scene, parent: TransformNode, at: [number
     width: 2.1,
     height: 1.3,
     density: 140,
-    flip: "v",
     parent: g,
     position: [0, 0, 0.07],
     draw: (ctx, w, h) => {
@@ -305,8 +305,8 @@ export function makeLevelWall(
   return g;
 }
 
-/** The U&I mark as a wall sign. File textures need the same net 180deg as the
- *  board, or the U&I wordmark renders mirrored. */
+/** The U&I mark as a wall sign. See makeLogo's flip note for the measured UV
+ *  convention on these planes. */
 export function makeLogo(
   scene: Scene,
   parent: TransformNode,
@@ -315,10 +315,14 @@ export function makeLogo(
   const size = opts.width ?? 0.95;
   const tex = new Texture("/branding/uandi-logo.png", scene);
   tex.hasAlpha = true;
-  // only the vertical flip: the board also pre-mirrors its canvas, which a file
-  // texture does not, so flipping both axes here would turn the mark upside down
-  tex.vScale = -1;
-  tex.vOffset = 1;
+  // A Babylon plane's u axis runs opposite to what a viewer standing on the
+  // plane's +Z side expects, so a texture on it reads left-right mirrored and
+  // needs the u flip. (Measured by rendering this same PNG with none / u / v /
+  // u+v and comparing: u alone is the one that reads correctly. The canvas
+  // signs need u AND v because DynamicTexture.update(false) also skips the
+  // usual v flip that file textures get from invertY.)
+  tex.uScale = -1;
+  tex.uOffset = 1;
 
   const m = new StandardMaterial("uandiLogo", scene);
   m.diffuseTexture = tex;

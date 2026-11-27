@@ -157,7 +157,8 @@ export function buildCorridor(scene: Scene, parent: TransformNode): CorridorInfo
     },
   });
 
-  makeClock(scene, g, [-2.4, 2.45, -D / 2 + 0.14], 0);
+  // the clock's dial + hands are on its local -Z, so this is PI, not 0
+  makeClock(scene, g, [-2.4, 2.45, -D / 2 + 0.14], Math.PI);
 
   /* ------------------------------------------------------------ furniture */
   // sign-in table with the register

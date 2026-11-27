@@ -175,7 +175,8 @@ export function buildClassroom(scene: Scene, parent: TransformNode): RoomInfo {
     width: 1.1,
     height: 1.5,
     position: [-W / 2 + 0.06, 1.95, -2.2],
-    rotationY: -Math.PI / 2,
+    // left wall: turn the readable +Z face into the room (+X)
+    rotationY: Math.PI / 2,
     draw: (ctx, w, h) => {
       ctx.fillStyle = "#fffaf0";
       roundRect(ctx, { x: 0, y: 0, w, h, r: 12 });
@@ -198,7 +199,7 @@ export function buildClassroom(scene: Scene, parent: TransformNode): RoomInfo {
     width: 1.3,
     height: 1.0,
     position: [-W / 2 + 0.06, 2.3, 3.0],
-    rotationY: -Math.PI / 2,
+    rotationY: Math.PI / 2,
     draw: (ctx, w, h) => {
       ctx.fillStyle = "#ffffff";
       roundRect(ctx, { x: 0, y: 0, w, h, r: 12 });
@@ -216,7 +217,8 @@ export function buildClassroom(scene: Scene, parent: TransformNode): RoomInfo {
       width: 0.62,
       height: 0.62,
       position: [3.6 + i * 0.72, 1.55 + (i % 2) * 0.18, -D / 2 + 0.06],
-      rotationY: Math.PI,
+      // back wall: readable +Z already points into the room
+      rotationY: 0,
       draw: (ctx, w, h) => {
         ctx.fillStyle = "#fffdf5";
         ctx.fillRect(0, 0, w, h);
