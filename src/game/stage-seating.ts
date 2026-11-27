@@ -7,9 +7,11 @@ import { Interactor } from "./interact";
 import { KIDS } from "./data/kids";
 import { levelInfo } from "./data/fl";
 import { lessonFor } from "./data/kid-lessons";
+import { kitContents } from "./data/materials";
 import type { TeachQuestion } from "./types";
 import type { KidDef } from "./types";
 import { boardText, colorMat, signPlane } from "./build/materials";
+import type { LabelHandle } from "./labels";
 
 interface Seated {
   def: KidDef;
@@ -57,6 +59,10 @@ export class SeatingStage extends Stage {
   private everyoneSettled = false;
   private playerSeated = false;
   private finish!: () => void;
+  /** the bobbing "go here" marker above whatever you should walk to next */
+  private marker: LabelHandle | null = null;
+  private markerAt = new Vector3();
+  private markerOn = false;
 
   cameraSetup(): CameraSetup {
     return {
@@ -85,6 +91,7 @@ export class SeatingStage extends Stage {
     this.buildMyTable();
     this.seatKids();
     this.buildLeaders();
+    this.pointAt(this.kitTable, "Kits");
 
     this.interactor.add({
       position: this.kitTable,
@@ -110,6 +117,22 @@ export class SeatingStage extends Stage {
   }
 
   /* ------------------------------------------------------------------ props */
+
+  /**
+   * A small marker over the thing you're meant to walk to. The objective bar
+   * says what to do; this says where — in a room with fifteen children in it,
+   * "the kits table" is not obvious.
+   */
+  private pointAt(at: Vector3, text: string) {
+    this.markerAt.copyFrom(at).addInPlace(new Vector3(0, 1.15, 0));
+    this.markerOn = true;
+    if (this.marker) this.marker.setText(text);
+    else this.marker = this.game.labels.add(() => (this.markerOn ? this.markerAt : null), text, "nameplate waypoint", 0);
+  }
+
+  private hideMarker() {
+    this.markerOn = false;
+  }
 
   private buildKitTable() {
     const scene = this.game.scene;
@@ -361,6 +384,17 @@ export class SeatingStage extends Stage {
         `'So: this is your book for the year, and ${name} is **your child**. Same one every week, till March.'`,
     });
 
+    // the pouch is in your hands now — open it and see what a donation bought.
+    // This is the fundraiser's beat: the contents are shown, not described.
+    await ui.pouch({
+      kicker: "U&I · the materials pouch",
+      title: `${name}'s pouch`,
+      body: `${name}'s name is written on it in marker. **One pouch, one child, the whole year.**`,
+      owner: name,
+      items: kitContents(kid.def.level),
+      cta: "Close the pouch",
+    });
+
     await ui.modal({
       kicker: "U&I · how a class actually works",
       title: "One volunteer. One to three children.",
@@ -384,6 +418,7 @@ export class SeatingStage extends Stage {
     });
 
     this.step = 2;
+    this.pointAt(this.playerSpot, "Sit here");
     ui.setObjective(`Walk to your table and **sit down with ${name}**.`);
     ui.toast(`${name} · ${info.label}`, "good");
   }
@@ -435,6 +470,8 @@ export class SeatingStage extends Stage {
     const { ui, state } = this.game;
     const kid = this.chosen;
     if (!kid) return;
+
+    this.hideMarker();
 
     const name = kid.def.name;
     const info = levelInfo(kid.def.level);

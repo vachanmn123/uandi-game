@@ -1,6 +1,7 @@
 import type { Input } from "./input";
 import type { Audio } from "./audio";
 import type { Gender, Profile } from "./types";
+import type { KitItem, MaterialIcon } from "./data/materials";
 import type { Vector3 } from "@babylonjs/core";
 
 /* ------------------------------------------------------------------ helpers */
@@ -67,6 +68,90 @@ function logoMark() {
   return mark;
 }
 
+/* --------------------------------------------------------- pouch drawings */
+
+/** rounded-rectangle path — every pouch icon is one flat list of path data */
+function rr(x: number, y: number, w: number, h: number, r: number) {
+  return (
+    `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}` +
+    `a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}` +
+    `v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`
+  );
+}
+
+function dot(cx: number, cy: number, r: number) {
+  return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`;
+}
+
+/** the five things in the pouch, drawn as flat line art on a 46-unit grid */
+const ICONS: Record<MaterialIcon, string[]> = {
+  notebook: [rr(11.5, 6, 23, 34, 3.5), "M18.5 6v34", "M23 15h7", "M23 21h7", "M23 27h4"],
+  textbook: [
+    "M23 15c-4.5-3-9.5-3.8-14-2.8v24c4.5-1 9.5 0 14 2.8",
+    "M23 15c4.5-3 9.5-3.8 14-2.8v24c-4.5-1-9.5 0-14 2.8",
+    "M23 15v24",
+  ],
+  pencil: ["M15 7h7v24l-3.5 6-3.5-6z", "M15 12.5h7", "M26 11h5v22l-2.5 5-2.5-5z", "M26 16.5h5"],
+  crayons: [
+    "M11 15h7v21l-3.5 6-3.5-6z",
+    "M19.5 9h7v27l-3.5 6-3.5-6z",
+    "M28 15h7v21l-3.5 6-3.5-6z",
+    "M11 20h7",
+    "M19.5 14h7",
+    "M28 20h7",
+  ],
+  kit: [
+    rr(11, 6, 8, 34, 2.5),
+    "M13.5 12h3",
+    "M13.5 18h3",
+    "M13.5 24h3",
+    "M13.5 30h3",
+    rr(24, 8, 14, 9.5, 3),
+    "M24 13.5h14",
+    rr(24, 24, 13, 13, 3.5),
+    dot(30.5, 30.5, 3),
+  ],
+};
+
+function svgIcon(kind: MaterialIcon) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 46 46");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.3");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  for (const d of ICONS[kind]) {
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+/** one dealt card in the pouch reveal */
+function materialCard(item: KitItem, tilt: number) {
+  const card = el("div", "pcard");
+  card.style.setProperty("--tilt", `${tilt.toFixed(2)}deg`);
+  card.style.setProperty("--accent", item.accent);
+  card.style.setProperty("--tint", item.tint);
+
+  const art = el("div", item.image ? "art cover" : "art");
+  if (item.image) {
+    // real artwork: the actual U&I workbook cover, straight from the PDF
+    const img = el("img", "cover-img");
+    img.src = item.image;
+    img.alt = item.title;
+    img.decoding = "async";
+    art.appendChild(img);
+  } else {
+    art.appendChild(svgIcon(item.icon ?? "textbook"));
+  }
+  card.append(art, el("div", "pcard-title", item.title), el("div", "pcard-detail", item.detail));
+  return card;
+}
+
 /* -------------------------------------------------------------------- types */
 
 export interface DialogueOptions {
@@ -89,6 +174,16 @@ export interface ModalOptions {
   stats?: { label: string; value: string; tone?: "good" | "warn" }[];
   notes?: string;
   actions: { label: string; value: number; primary?: boolean }[];
+}
+
+export interface PouchOptions {
+  kicker?: string;
+  title: string;
+  body?: string;
+  /** the name written on the pouch in marker */
+  owner?: string;
+  items: KitItem[];
+  cta?: string;
 }
 
 export interface RosterEntry {
@@ -544,7 +639,7 @@ export class UI {
 
     const actions = el("div", "actions");
     const buttons: HTMLButtonElement[] = [];
-    o.actions.forEach((a, i) => {
+    o.actions.forEach((a) => {
       const b = el("button", `btn clickable ${a.primary ? "primary" : ""}`.trim(), a.label);
       b.onmouseenter = () => this.audio.hover();
       buttons.push(b);
@@ -661,6 +756,187 @@ export class UI {
     this.pending--;
     await this.nextFrame();
     return value;
+  }
+
+  /* ------------------------------------------------------------------ pouch */
+
+  /**
+   * The materials pouch beat. The pouch comes up in the middle of the screen
+   * with one big OPEN button; opening it deals the contents out one card at a
+   * time, like a hand of cards. Every card is a deliberate click — this is the
+   * moment a donor sees what a child actually gets, so nothing is on a timer.
+   */
+  async pouch(o: PouchOptions): Promise<void> {
+    this.pending++;
+    this.input.clearUiEdges();
+    this.setPrompt(null);
+
+    const layer = el("div", "pouch-layer");
+    const scene = el("div", "pouch-scene");
+
+    // the pouch itself: a wrapper for the entrance (animations own `transform`)
+    const wrap = el("div", "pouch-wrap");
+    const bag = el("div", "pouch-bag");
+    const body = el("div", "pouch-body");
+    body.append(el("div", "pouch-tag", o.owner ?? "U&I"), el("div", "pouch-mark", "U&I"));
+    bag.append(el("div", "pouch-flap"), body);
+    wrap.appendChild(bag);
+
+    const intro = el("div", "pouch-intro");
+    if (o.kicker) intro.appendChild(el("div", "kicker", o.kicker));
+    intro.appendChild(el("h2", undefined, o.title));
+    if (o.body) {
+      const p = el("p");
+      setRich(p, o.body);
+      intro.appendChild(p);
+    }
+
+    const openBtn = el("button", "pouch-open clickable", "OPEN");
+    openBtn.onmouseenter = () => this.audio.hover();
+
+    const deal = el("div", "pouch-deal");
+    const counter = el("div", "pouch-counter");
+    // one big card at a time, then the whole pouch at the end
+    const stage = el("div", "pouch-stage");
+    const headline = el("div", "pouch-headline");
+    const deck = el("div", "pdeck");
+    const hint = el("div", "pouch-hint");
+    const foot = el("div", "pouch-foot");
+    const cta = el("button", "btn primary clickable", o.cta ?? "Close the pouch");
+    cta.onmouseenter = () => this.audio.hover();
+    foot.appendChild(cta);
+    deal.append(counter, stage, headline, deck, hint, foot);
+
+    scene.append(wrap, intro, openBtn, deal);
+    layer.appendChild(scene);
+    this.root.appendChild(layer);
+
+    // a frame apart from the append, or the fade-in transition never runs
+    await new Promise<void>((r) => window.setTimeout(r, 20));
+    layer.classList.add("show");
+
+    const total = o.items.length;
+    let phase: "closed" | "dealing" | "finale" = "closed";
+    let shown = 0;
+    /** one card per deliberate click — a double-tap must not skip ahead */
+    let nextAt = 0;
+    /** the finale needs a moment on screen before a click can close it */
+    let readyAt = 0;
+
+    const renderCounter = () => {
+      counter.textContent = `${Math.min(shown, total)} of ${total}`;
+      hint.textContent = shown > 0 ? "Click anywhere for the next one" : "Click anywhere to untie the pouch";
+    };
+    renderCounter();
+
+    const dealOne = () => {
+      if (phase !== "dealing" || Date.now() < nextAt) return;
+      const item = o.items[shown];
+      if (!item) return;
+      nextAt = Date.now() + 320;
+
+      // the card on screen leaves first, so the new one lands alone in the middle
+      const old = stage.firstElementChild as HTMLElement | null;
+      if (old) {
+        old.classList.add("out");
+        window.setTimeout(() => old.remove(), 240);
+      }
+      const card = materialCard(item, 0);
+      card.classList.add("big");
+      stage.appendChild(card);
+      this.audio.pop();
+      shown++;
+      renderCounter();
+
+      if (shown >= total) {
+        // hold the last card for a beat, then fan the whole pouch out at once
+        window.setTimeout(showAll, 700);
+      }
+    };
+
+    /** the payoff: every card at once */
+    const showAll = () => {
+      if (phase !== "dealing") return;
+      phase = "finale";
+
+      const last = stage.firstElementChild as HTMLElement | null;
+      if (last) last.classList.add("out");
+      stage.classList.add("gone");
+      counter.classList.add("gone");
+      hint.classList.add("gone");
+
+      o.items.forEach((item, i) => {
+        const card = materialCard(item, (i % 2 === 0 ? -1 : 1) * (1.1 + i * 0.22));
+        card.classList.add("all");
+        card.style.animationDelay = `${i * 95}ms`;
+        deck.appendChild(card);
+      });
+      deck.classList.add("show");
+      headline.textContent = o.owner ? `Everything in ${o.owner}'s pouch` : "Everything in the pouch";
+      headline.classList.add("show");
+      foot.classList.add("show");
+      this.audio.pop();
+      readyAt = Date.now() + 900;
+    };
+
+    const startOpening = () => {
+      if (phase !== "closed") return;
+      phase = "dealing";
+      this.audio.pop();
+      scene.classList.add("opened");
+      intro.classList.add("gone");
+      openBtn.classList.add("gone");
+      deal.classList.add("show");
+      // the copy only fades — it has to leave the flow too or the card sits
+      // half a screen below the pouch
+      window.setTimeout(() => {
+        intro.style.display = "none";
+        openBtn.style.display = "none";
+      }, 300);
+      // OPEN is itself the first click, so the first thing comes straight out
+      dealOne();
+    };
+
+    let pollId = 0;
+    const done = new Promise<void>((resolve) => {
+      let finished = false;
+      const finish = () => {
+        if (finished || phase !== "finale" || Date.now() < readyAt) return;
+        finished = true;
+        resolve();
+      };
+      const advance = () => {
+        if (finished) return;
+        if (phase === "closed") startOpening();
+        else if (phase === "dealing") dealOne();
+        else finish();
+      };
+
+      layer.onclick = advance;
+      openBtn.onclick = (e) => {
+        e.stopPropagation();
+        startOpening();
+      };
+      cta.onclick = (e) => {
+        e.stopPropagation();
+        finish();
+      };
+
+      pollId = window.setInterval(() => {
+        const keys = ["KeyE", "Space", "Enter", "NumpadEnter"] as const;
+        if (!keys.some((k) => this.input.pressedUi(k))) return;
+        for (const k of keys) this.input.consumeUi(k);
+        advance();
+      }, 40);
+    });
+
+    await done;
+    window.clearInterval(pollId);
+    layer.classList.remove("show");
+    layer.classList.add("gone");
+    window.setTimeout(() => layer.remove(), 280);
+    this.pending--;
+    await this.nextFrame();
   }
 
   /* ------------------------------------------------------------------- menu */

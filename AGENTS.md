@@ -81,7 +81,7 @@ Defined in `src/game/game.ts` → `CHAPTERS` / `makeStage()`.
 |---|---|---|---|
 | 1 | Showing Up | `stage-arrival.ts` | Corridor outside Class 3. Talk to **Diya** (volunteer), then **Anu** (leader), then enter. Info card on how a centre runs. |
 | 2 | Meeting the Kids | `stage-meet.ts` | 15 kids running around + 3 befriendable volunteers (**Diya, Sanju, Rhea**) + a crate of kits. Greet kids (`E`). At **4** greeted an info modal fires and the crate unlocks (you may stop early). Only children you spoke to can be picked later. |
-| 3 | Kits & Seating | `stage-seating.ts` | Leader hands out **per-child kits**; you **pick one child** (restricted to met kids); they **walk to the sitting corner and sit opposite you**; then a real **1:1 session**: recap → new concept → 2 worksheet questions → bye → report. |
+| 3 | Kits & Seating | `stage-seating.ts` | Leader hands out **per-child kits**; you **pick one child** (restricted to met kids); the **materials pouch** is opened card by card (the fundraiser beat — `ui.pouch()`); they **walk to the sitting corner and sit opposite you**; then a real **1:1 session**: recap → new concept → 2 worksheet questions → bye → report. |
 | 4 | Answer Dash | `stage-play.ts` | Game beat. Question on screen, 4 floor mats. Run to one, press `E`. Kids *and four volunteers* run too. 5 rounds. |
 | 5 | The Debrief | `stage-debrief.ts` | Circle of 10 volunteers + Anu. The good-thing ritual, your turn, then the report card. |
 
@@ -116,8 +116,9 @@ src/
     player.ts             Player: camera-relative movement, footstep audio
     input.ts              keyboard + touch stick + virtual key presses
     interact.ts           Interactor: nearest "press E" target + prompt
-    ui.ts                 ALL DOM UI: title/setup, dialogue, modals, picker, roster,
-                          quiz bar, toasts, menus, touch controls, address tokens
+    ui.ts                 ALL DOM UI: title/setup, dialogue, modals, pouch reveal,
+                          picker, roster, quiz bar, toasts, menus, touch controls,
+                          address tokens
     labels.ts             projects world→screen DOM labels (nameplates, pointer)
     audio.ts              WebAudio: mp3/ogg clips + synth fallbacks + ambience loop
     types.ts              GameState, KidDef, KidOption, FlLevel, KidLesson, Profile…
@@ -130,6 +131,7 @@ src/
     data/
       kids.ts             15 children: personality, likes/dislikes, 3 responses each
       kid-lessons.ts      15 hand-written 1:1 sessions (recap/concept/worksheet/bye)
+      materials.ts        what's inside a child's pouch + the real cover paths
       fl.ts               FL level metadata + confidence
       rounds.ts           Answer Dash questions
     stage-*.ts            the five chapters (see §3)
@@ -198,6 +200,21 @@ options[], insight, flag?`.
 `concept: { title, beats[] }`, `worksheet` (exactly 2 questions), `bye`. Questions
 are `{ prompt, options[], answer, right, wrong }` — reactions in the child's
 voice. Content must be plausible for that child's FL level.
+
+### The materials pouch (`data/materials.ts` + `UI.pouch()`)
+When the leader puts the pouch in your hands (chapter 3), `ui.pouch()` shows it in
+the middle of the screen with one big **OPEN** button. Opening it deals the
+contents **one big card at a time**, centred, each on its own click; after the
+fifth the whole pouch fans out at once (`showAll()` → `.pdeck`) as the payoff.
+- `kitContents(level)` is the single source of truth for what's inside, and it
+takes the child's level because the textbook is printed per level.
+- The textbook card shows a **real cover** from `public/textbooks/` (the actual
+  U&I workbook PDF, page 1) via `KitItem.image`; the other four items draw
+  line-art icons. See `CREDITS.md` for how the covers were made.
+- Nothing is on a timer: `OPEN` reveals card 1, every later card needs a click /
+  `E` / `Space` / `Enter`. `nextAt` (320 ms) stops a double-tap skipping a card,
+  and `readyAt` (after the finale) stops a fast clicker closing before the deck
+  lands. The whole thing is one `await` that cannot dead-end.
 
 ---
 

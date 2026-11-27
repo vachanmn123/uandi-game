@@ -1091,6 +1091,28 @@ body {
   }
 }
 
+/* "go here" destination marker — teal so it never reads as a speaker pointer */
+.nameplate.waypoint {
+  background: linear-gradient(180deg, #2fd0bb, #14907f);
+  border-color: rgba(255, 255, 255, 0.62);
+  color: #04231f;
+  padding: 3px 11px;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.42);
+  animation: waypointBob 1.6s ease-in-out infinite;
+}
+
+.nameplate.waypoint .pip {
+  background: #04231f;
+}
+
+@keyframes waypointBob {
+  50% {
+    margin-top: -8px;
+  }
+}
+
 /* U&I logo mark */
 .mark.logo {
   background: transparent;
@@ -1112,7 +1134,461 @@ body {
   height: 64px;
 }
 
-/* ---------------------------------------------------------- touch controls */
+/* ------------------------------------------------------- materials pouch */
+/* The pouch reveal. Everything is DOM/CSS like the rest of the UI, so the
+   canvas keeps rendering behind a dimmed, blurred layer. */
+.pouch-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px 18px;
+  overflow-y: auto;
+  background: radial-gradient(120% 100% at 50% 0%, rgba(24, 31, 46, 0.9) 0%, rgba(6, 8, 12, 0.95) 68%);
+  backdrop-filter: blur(9px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+}
+
+.pouch-layer.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pouch-layer.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pouch-scene {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: min(880px, 100%);
+  text-align: center;
+}
+
+/* the pouch art -------------------------------------------------------- */
+.pouch-wrap {
+  flex: 0 0 auto;
+  animation: pouchIn 0.5s cubic-bezier(0.3, 1.4, 0.45, 1) both;
+}
+
+@keyframes pouchIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.86);
+  }
+}
+
+.pouch-bag {
+  position: relative;
+  width: 214px;
+  height: 172px;
+  perspective: 760px;
+  transition: transform 0.55s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+/* once opened the pouch shrinks out of the way so the cards have the room */
+.pouch-scene.opened .pouch-bag {
+  transform: scale(0.66) translateY(-6px);
+}
+
+.pouch-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 148px;
+  border-radius: 12px 12px 24px 24px / 8px 8px 30px 30px;
+  background: linear-gradient(168deg, #35a998, #1e8175 58%, #14655c);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 12px 26px rgba(0, 0, 0, 0.3), 0 24px 44px rgba(0, 0, 0, 0.48);
+}
+
+/* stitched zip just under the flap */
+.pouch-body::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 6px;
+  height: 3px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #fdf6e3 0 5px, transparent 5px 10px);
+  opacity: 0.75;
+}
+
+.pouch-flap {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 10px;
+  height: 58px;
+  z-index: 2;
+  border-radius: 16px 16px 10px 10px;
+  background: linear-gradient(168deg, #46c1b0, #2a8d81);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.34);
+  transform-origin: top center;
+  transition: transform 0.55s cubic-bezier(0.4, 1.3, 0.5, 1), opacity 0.4s ease;
+}
+
+.pouch-scene.opened .pouch-flap {
+  transform: rotateX(-116deg);
+  opacity: 0.85;
+}
+
+.pouch-tag {
+  position: absolute;
+  left: 50%;
+  top: 54px;
+  transform: translateX(-50%) rotate(-2.6deg);
+  padding: 5px 13px;
+  border-radius: 6px;
+  background: #fdf6e3;
+  color: #1d2a35;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.28);
+}
+
+.pouch-mark {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+/* copy + the big button ------------------------------------------------ */
+.pouch-intro {
+  max-width: 60ch;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.pouch-intro.gone,
+.pouch-open.gone {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  pointer-events: none;
+}
+
+.pouch-intro .kicker {
+  font-size: 11.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--teal);
+  margin-bottom: 8px;
+}
+
+.pouch-intro h2 {
+  margin: 0 0 8px;
+  font-size: 27px;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.pouch-intro p {
+  margin: 0;
+  font-size: 15px;
+  color: rgba(251, 247, 239, 0.78);
+}
+
+.pouch-intro b {
+  color: var(--amber);
+}
+
+.pouch-open {
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  padding: 17px 58px 17px 66px;
+  border-radius: 17px;
+  border: none;
+  color: #fff;
+  background: linear-gradient(180deg, #ff7259, var(--coral));
+  box-shadow: 0 18px 42px rgba(255, 95, 69, 0.42), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: opacity 0.3s ease, transform 0.3s ease, background 0.14s ease;
+  animation: openPulse 2.4s ease-in-out infinite;
+}
+
+.pouch-open:hover {
+  background: linear-gradient(180deg, #ff8a70, #ff6c53);
+}
+
+.pouch-open:active {
+  transform: scale(0.97);
+}
+
+@keyframes openPulse {
+  50% {
+    box-shadow: 0 18px 58px rgba(255, 95, 69, 0.62), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* dealt cards ---------------------------------------------------------- */
+.pouch-deal {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.pouch-deal.show {
+  display: flex;
+  animation: dealFade 0.32s ease both;
+}
+
+@keyframes dealFade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* the single big card, then the whole pouch at the end */
+.pouch-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  /* holds the height so the layout doesn't jump between cards */
+  min-height: 400px;
+}
+
+.pouch-stage.gone {
+  display: none;
+}
+
+.pdeck {
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  align-content: flex-start;
+}
+
+.pdeck.show {
+  display: flex;
+}
+
+.pouch-headline {
+  display: none;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--amber);
+}
+
+.pouch-headline.show {
+  display: block;
+  animation: dealFade 0.4s ease both;
+}
+
+.pouch-counter {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(251, 247, 239, 0.45);
+  transition: opacity 0.25s ease;
+}
+
+.pouch-counter.gone {
+  opacity: 0;
+}
+
+.pcard {
+  --tilt: 0deg;
+  --accent: var(--teal);
+  --tint: #e2f4f1;
+  width: 152px;
+  padding: 16px 13px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fdfaf3, #eee5d6);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.42);
+  color: #1a2130;
+  text-align: center;
+  transform-origin: center bottom;
+  animation: dealIn 0.72s cubic-bezier(0.16, 1.25, 0.35, 1) both;
+}
+
+/* the one card that owns the screen */
+.pcard.big {
+  width: 300px;
+  padding: 24px 22px 22px;
+  border-radius: 24px;
+  animation: bigDeal 0.6s cubic-bezier(0.16, 1.2, 0.35, 1) both;
+}
+
+@keyframes bigDeal {
+  from {
+    opacity: 0;
+    transform: translateY(46px) scale(0.62) rotate(-7deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+/* the card leaving as the next one arrives — must come after .big */
+.pcard.out {
+  animation: cardOut 0.24s ease forwards;
+}
+
+@keyframes cardOut {
+  to {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.88);
+  }
+}
+
+@keyframes dealIn {
+  from {
+    opacity: 0;
+    transform: translateY(-84px) rotate(calc(var(--tilt) * 4)) scale(0.64);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--tilt)) scale(1);
+  }
+}
+
+.pcard .art {
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 11px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--accent);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.pcard .art svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+
+.pcard.big .art {
+  width: 128px;
+  height: 128px;
+  margin-bottom: 18px;
+  border-radius: 32px;
+}
+
+.pcard.big .art svg {
+  width: 78px;
+  height: 78px;
+}
+
+.pcard.big .pcard-title {
+  font-size: 25px;
+  margin-bottom: 9px;
+}
+
+.pcard.big .pcard-detail {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* the real workbook cover — portrait, so the art box grows for it */
+.pcard .art.cover {
+  width: 88px;
+  height: 124px;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+}
+
+.pcard .art.cover .cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pcard.big .art.cover {
+  width: 186px;
+  height: 262px;
+  border-radius: 10px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
+}
+
+.pcard-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-bottom: 5px;
+}
+
+.pcard-detail {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: rgba(26, 33, 48, 0.62);
+}
+
+/* closing note + CTA --------------------------------------------------- */
+.pouch-hint {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(251, 247, 239, 0.55);
+  animation: hintPulse 2.4s ease-in-out infinite;
+  transition: opacity 0.25s ease;
+}
+
+.pouch-hint.gone {
+  opacity: 0;
+}
+
+@keyframes hintPulse {
+  50% {
+    color: rgba(251, 247, 239, 0.85);
+  }
+}
+
+.pouch-foot {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 60ch;
+}
+
+.pouch-foot.show {
+  display: flex;
+  animation: dealFade 0.4s ease both;
+}
+
+/* touch controls */
 .stick,
 .touch-btn {
   display: none;
@@ -1242,5 +1718,96 @@ body.touch .hintline {
   }
   .kidgrid {
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+  .pouch-layer {
+    padding: 14px 12px;
+  }
+  .pouch-scene {
+    gap: 14px;
+  }
+  .pouch-bag {
+    width: 172px;
+    height: 138px;
+  }
+  .pouch-body {
+    height: 120px;
+  }
+  .pouch-flap {
+    height: 48px;
+  }
+  .pouch-scene.opened .pouch-bag {
+    transform: scale(0.58) translateY(-4px);
+  }
+  .pouch-tag {
+    top: 42px;
+    font-size: 13px;
+  }
+  .pouch-intro h2 {
+    font-size: 21px;
+  }
+  .pouch-intro p {
+    font-size: 14px;
+  }
+  .pouch-open {
+    font-size: 18px;
+    padding: 14px 40px 14px 48px;
+  }
+  .pouch-stage {
+    min-height: 0;
+  }
+  .pcard.big {
+    width: 232px;
+    padding: 18px 15px 16px;
+  }
+  .pcard.big .art {
+    width: 84px;
+    height: 84px;
+    border-radius: 22px;
+    margin-bottom: 12px;
+  }
+  .pcard.big .art svg {
+    width: 52px;
+    height: 52px;
+  }
+  .pcard.big .art.cover {
+    width: 112px;
+    height: 158px;
+  }
+  .pcard.big .pcard-title {
+    font-size: 18px;
+  }
+  .pcard.big .pcard-detail {
+    font-size: 12.5px;
+  }
+  .pouch-headline {
+    font-size: 16.5px;
+  }
+  .pdeck {
+    gap: 8px;
+  }
+  .pcard {
+    width: calc(50% - 4px);
+    max-width: 168px;
+    padding: 12px 9px 11px;
+  }
+  .pcard .art {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+  }
+  .pcard .art svg {
+    width: 30px;
+    height: 30px;
+  }
+  .pcard .art.cover {
+    width: 56px;
+    height: 80px;
+  }
+  .pcard-title {
+    font-size: 13px;
+  }
+  .pcard-detail {
+    font-size: 10.5px;
   }
 }

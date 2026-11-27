@@ -29,6 +29,29 @@ No external models or textures are used, so there is nothing else to license.
 supplied by the project owner. It is used on the title screen, the menus, the
 favicon / apple-touch-icon, and as a sign on the classroom wall.
 
+## Textbook covers
+
+`public/textbooks/*.jpg` are page 1 of the five real U&I Foundational Literacy
+workbooks — Letter Level, Word Level · Explorer / Navigator, Sentence Level ·
+Explorer / Navigator. They were taken from U&I's own materials library at
+<https://trainingandresources.softr.app/foundational-literacy> (
+"WorkBooks!"), rendered from the PDFs and downscaled to 560 px wide. They are
+U&I's own artwork, used here with the project owner's permission.
+
+To refresh them, download the matching workbook PDF from that page and re-run:
+
+```bash
+pdftoppm -f 1 -l 1 -r 110 -png "<workbook>.pdf" cover
+python3 - <<'PY'
+from PIL import Image
+im = Image.open("cover-01.png").convert("RGB")
+w = 560
+im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save("letter.jpg", "JPEG", quality=84, optimize=True)
+PY
+```
+
+File names must match `COVERS` in `src/game/data/materials.ts`.
+
 U&I is a registered charity; the mark belongs to them. This game is an unofficial
 fan-made onboarding demo — see the note at the bottom of this file.
 
