@@ -25,6 +25,32 @@ U&I classes are **one-to-one**, not lectures:
 
 Level textbooks and topic blurbs (`src/game/data/fl.ts`) are placeholders.
 
+## The 30-second version
+
+A campaign cut of the same game, for people who will not sit through twenty
+minutes. It is offered as a second button on the title screen (**⏱ 30-second
+version**) and on the continue menu, and it is the link you share:
+
+```text
+https://…/?mode=short
+```
+
+`?mode=short` skips the title entirely (default name, female/akka) and runs three
+chapters instead of five:
+
+1. **One Child, One Kit** — the picker is the first thing on screen, all fifteen
+   kids eligible (no corridor, no introductions, no walking). Pick one → their
+   **materials pouch** in full, card by card → you are already sitting opposite
+   them.
+2. **Answer Dash** — three rounds on a 9-second clock instead of five rounds at 13.
+3. **Join In** — the ask. A campaign card with **Support the campaign** (the U&I
+   fundraiser), **Become a volunteer**, and **See what U&I does**, plus *Play it
+   again*, which reloads `?mode=short`.
+
+The short cut **never reads or writes the save file**, so it can't overwrite a
+half-finished walkthrough. The campaign links live in one place:
+`src/game/data/campaign.ts`.
+
 ## The five chapters
 
 There is no chalk and no blackboard: U&I classes are taught **one-to-one** from a
@@ -137,8 +163,9 @@ per-module imports so Rollup can tree-shake it.
 | mouse drag | orbit the camera |
 | wheel | zoom |
 
-Debug: `?stage=arrival|meet|seating|play|debrief` jumps straight to a chapter (works
-in production too, handy for demos; it bypasses the save system and won't overwrite it).
+Debug: `?stage=arrival|meet|seating|play|debrief|campaign` jumps straight to a chapter
+(works in production too, handy for demos; it bypasses the save system and won't
+overwrite it). `?mode=short` runs the 30-second cut with no title screen.
 
 ## Branding
 

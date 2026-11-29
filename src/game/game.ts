@@ -5,7 +5,7 @@ import { LabelLayer } from "./labels";
 import { FollowCamera } from "./camera";
 import { UI, setAddressTokens } from "./ui";
 import { Stage } from "./stage";
-import type { GameState, Grade, KidDef, Profile } from "./types";
+import type { GameMode, GameState, Grade, KidDef, Profile } from "./types";
 import type { HairStyle } from "./build/characters";
 import { clearSave, freshState, loadSave, writeSave } from "./save";
 import { KIDS, GRADE_LABEL } from "./data/kids";
@@ -15,9 +15,30 @@ import { MeetStage } from "./stage-meet";
 import { SeatingStage } from "./stage-seating";
 import { PlayStage } from "./stage-play";
 import { DebriefStage } from "./stage-debrief";
+import { CampaignStage } from "./stage-join";
 
-const CHAPTERS = ["Showing Up", "Meeting the Kids", "Kits & Seating", "Answer Dash", "The Debrief"];
-const LAST_CHAPTER = CHAPTERS.length;
+interface ChapterDef {
+  title: string;
+  make: (game: Game) => Stage;
+}
+
+const FULL_CHAPTERS: ChapterDef[] = [
+  { title: "Showing Up", make: (g) => new ArrivalStage(g) },
+  { title: "Meeting the Kids", make: (g) => new MeetStage(g) },
+  { title: "Kits & Seating", make: (g) => new SeatingStage(g) },
+  { title: "Answer Dash", make: (g) => new PlayStage(g) },
+  { title: "The Debrief", make: (g) => new DebriefStage(g) },
+];
+
+/**
+ * The 30-second cut: no corridor, no introductions, no debrief. Straight into a
+ * child's kit, one sitting of teaching, the dash, then the ask.
+ */
+const SHORT_CHAPTERS: ChapterDef[] = [
+  { title: "One Child, One Kit", make: (g) => new SeatingStage(g, { short: true }) },
+  { title: "Answer Dash", make: (g) => new PlayStage(g, { short: true }) },
+  { title: "Join In", make: (g) => new CampaignStage(g) },
+];
 
 export class Game {
   readonly engine: Engine;
@@ -33,8 +54,10 @@ export class Game {
   profile: Profile = { name: "You", gender: "female" };
 
   stage: Stage | null = null;
-  /** the chapter currently being played (1-based) */
+  /** which chapter of the current mode is being played (1-based) */
   chapter = 1;
+  /** full walkthrough or the 30-second campaign cut — chosen at the title */
+  mode: GameMode = "full";
   private running = false;
   private menuOpen = false;
 
@@ -103,17 +126,39 @@ export class Game {
     this.input.endFrame();
   }
 
+  /** the chapter list for the mode being played */
+  private get chapters(): ChapterDef[] {
+    return this.mode === "short" ? SHORT_CHAPTERS : FULL_CHAPTERS;
+  }
+
   private async run() {
+    const params = new URLSearchParams(window.location.search);
+
     // QA aid: ?stage=meet jumps straight into a chapter for testing.
-    const jump = new URLSearchParams(window.location.search).get("stage");
+    const jump = params.get("stage");
     if (jump) {
       this.ui.dismissTitle();
       const stage = this.debugStage(jump);
-      if (stage) await this.playStage(stage);
+      if (stage) {
+        this.chapter = stage.meta.index;
+        await this.playStage(stage);
+      }
+      return;
+    }
+
+    // Campaign share link: ?mode=short runs the 30-second cut with a default
+    // profile and never reads or writes the save file. Straight in, no title —
+    // the whole point of a 30-second link is that it does not open with a form.
+    if (params.get("mode") === "short") {
+      this.mode = "short";
+      this.chapter = 1;
+      this.syncAddress();
+      await this.runChapters();
       return;
     }
 
     const saved = loadSave();
+    const chapters = this.chapters;
 
     if (saved) {
       Object.assign(this.state, saved.state);
@@ -124,11 +169,12 @@ export class Game {
       this.chapter = saved.chapter;
 
       const choice = await this.ui.showMenu({
-        kicker: `Saved progress · chapter ${saved.chapter} of ${LAST_CHAPTER}`,
+        kicker: `Saved progress · chapter ${saved.chapter} of ${chapters.length}`,
         title: "Continue where you left off?",
-        body: `Chapter ${saved.chapter} — ${CHAPTERS[saved.chapter - 1]}.\n${this.progressSummary()}`,
+        body: `Chapter ${saved.chapter} — ${chapters[saved.chapter - 1].title}.\n${this.progressSummary()}`,
         buttons: [
-          { label: `Continue · ${CHAPTERS[saved.chapter - 1]}`, value: "continue", primary: true },
+          { label: `Continue · ${chapters[saved.chapter - 1].title}`, value: "continue", primary: true },
+          { label: "30-second version", value: "short" },
           { label: "Start over", value: "restart" },
         ],
       });
@@ -137,9 +183,16 @@ export class Game {
         clearSave();
         Object.assign(this.state, freshState());
         this.chapter = 1;
+      } else if (choice === "short") {
+        // leave the save alone — the short cut must not overwrite a walkthrough
+        this.mode = "short";
+        Object.assign(this.state, freshState());
+        this.chapter = 1;
       }
     } else {
-      this.profile = await this.ui.showTitle();
+      const start = await this.ui.showTitle();
+      this.profile = start.profile;
+      this.mode = start.mode;
       this.syncAddress();
       this.chapter = 1;
     }
@@ -149,37 +202,23 @@ export class Game {
   }
 
   private async runChapters() {
-    for (let c = this.chapter; c <= LAST_CHAPTER; c++) {
-      const stage = this.makeStage(c);
-      if (!stage) break;
+    const chapters = this.chapters;
+    for (let c = this.chapter; c <= chapters.length; c++) {
+      const stage = chapters[c - 1].make(this);
       this.chapter = c;
       await this.playStage(stage);
 
+      // only the walkthrough saves: the 30-second cut is a one-sitting demo
+      if (this.mode !== "full") continue;
+
       // save the chapter you'd resume at, once this one is done
       const next = c + 1;
-      if (next <= LAST_CHAPTER) {
+      if (next <= chapters.length) {
         this.chapter = next;
         writeSave(next, this.state, this.profile);
       } else {
         clearSave();
       }
-    }
-  }
-
-  private makeStage(chapter: number): Stage | null {
-    switch (chapter) {
-      case 1:
-        return new ArrivalStage(this);
-      case 2:
-        return new MeetStage(this);
-      case 3:
-        return new SeatingStage(this);
-      case 4:
-        return new PlayStage(this);
-      case 5:
-        return new DebriefStage(this);
-      default:
-        return null;
     }
   }
 
@@ -196,6 +235,8 @@ export class Game {
         return new PlayStage(this);
       case "debrief":
         return new DebriefStage(this);
+      case "campaign":
+        return new CampaignStage(this);
       default:
         return null;
     }
@@ -205,12 +246,15 @@ export class Game {
 
   private async openPauseMenu() {
     if (this.menuOpen || this.pausePromptOpen || !this.stage) return;
+    // never stack the pause menu on top of the pouch / campaign popup
+    if (this.ui.busy) return;
     this.pausePromptOpen = true;
-    const shown = this.stage.meta.index;
+    const chapters = this.chapters;
+    const shown = Math.min(chapters.length, Math.max(1, this.chapter));
     const choice = await this.ui.showMenu({
-      kicker: `Chapter ${shown} of ${LAST_CHAPTER} · ${CHAPTERS[shown - 1]}`,
+      kicker: `Chapter ${shown} of ${chapters.length} · ${chapters[shown - 1].title}`,
       title: "Paused",
-      body: `${this.progressSummary()}\nProgress saves automatically as you play.`,
+      body: `${this.progressSummary()}\n${this.mode === "full" ? "Progress saves automatically as you play." : "The 30-second version doesn't save — it's a taster."}`,
       buttons: [
         { label: "Resume", value: "resume", primary: true },
         { label: "Restart from the beginning", value: "restart" },
@@ -227,7 +271,11 @@ export class Game {
   /** rebuild the kids roster from saved state so later chapters aren't empty */
   private restoreRoster() {
     this.ui.resetRoster();
-    const met = KIDS.filter((k) => this.state.greeted.includes(k.id));
+    // the child you're teaching belongs on the roster even if you met them by
+    // picking their kit rather than by saying hello in chapter 2
+    const met = KIDS.filter(
+      (k) => this.state.greeted.includes(k.id) || k.id === this.state.teachKid,
+    );
     for (const k of met) {
       const grade = this.state.approach[k.id];
       this.ui.addRoster({
@@ -248,7 +296,11 @@ export class Game {
 
   private async playStage(stage: Stage) {
     this.stage = stage;
-    this.ui.setStage(stage.meta.index, stage.meta.title);
+    this.ui.setStage(
+      Math.min(this.chapters.length, Math.max(1, this.chapter)),
+      stage.meta.title,
+      this.chapters.length,
+    );
     this.ui.setPrompt(null);
     this.ui.setObjective(null);
     this.labels.clear();
@@ -277,7 +329,8 @@ export class Game {
 
   /** write the current progress right away (not just at chapter boundaries) */
   saveNow() {
-    if (this.chapter >= 1 && this.chapter <= LAST_CHAPTER) {
+    if (this.mode !== "full") return;
+    if (this.chapter >= 1 && this.chapter <= this.chapters.length) {
       writeSave(this.chapter, this.state, this.profile);
     }
   }

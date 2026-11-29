@@ -1,5 +1,6 @@
 import { MeshBuilder, Vector3 } from "@babylonjs/core";
 import { Stage, type CameraSetup } from "./stage";
+import type { Game } from "./game";
 import { buildClassroom, type RoomInfo } from "./build/classroom";
 import { buildCharacter, turnToward, type Rig } from "./build/characters";
 import { Player } from "./player";
@@ -8,7 +9,7 @@ import { KIDS } from "./data/kids";
 import { levelInfo } from "./data/fl";
 import { lessonFor } from "./data/kid-lessons";
 import { kitContents } from "./data/materials";
-import type { TeachQuestion } from "./types";
+import type { KidLesson, TeachQuestion } from "./types";
 import type { KidDef } from "./types";
 import { boardText, colorMat, signPlane } from "./build/materials";
 import type { LabelHandle } from "./labels";
@@ -43,6 +44,11 @@ function sitPose(rig: Rig, dt: number, phase: number, hopT: number) {
 
 const HAIR = ["bun", "cap", "short", "long", "curly"] as const;
 
+export interface SeatingOptions {
+  /** the 30-second cut: pick a child straight away, no walking, one question */
+  short?: boolean;
+}
+
 export class SeatingStage extends Stage {
   readonly meta = { index: 3, title: "Kits & Seating" };
 
@@ -63,6 +69,10 @@ export class SeatingStage extends Stage {
   private marker: LabelHandle | null = null;
   private markerAt = new Vector3();
   private markerOn = false;
+
+  constructor(game: Game, private opts: SeatingOptions = {}) {
+    super(game);
+  }
 
   cameraSetup(): CameraSetup {
     return {
@@ -91,29 +101,40 @@ export class SeatingStage extends Stage {
     this.buildMyTable();
     this.seatKids();
     this.buildLeaders();
-    this.pointAt(this.kitTable, "Kits");
 
-    this.interactor.add({
-      position: this.kitTable,
-      radius: 2.3,
-      label: "Collect the kits",
-      enabled: () => this.step === 0,
-      onAct: () => this.collectKits(),
-    });
-    this.interactor.add({
-      position: this.myTable,
-      radius: 2.0,
-      label: "Sit down and start",
-      enabled: () => this.step === 2,
-      onAct: () => this.startSession(),
-    });
+    if (!this.opts.short) {
+      this.pointAt(this.kitTable, "Kits");
 
-    game.ui.setObjective("Anu is handing out **kits** at the back.");
-    game.ui.toast("Kits: textbook, pencil, notebook, eraser", "");
+      this.interactor.add({
+        position: this.kitTable,
+        radius: 2.3,
+        label: "Collect the kits",
+        enabled: () => this.step === 0,
+        onAct: () => this.collectKits(),
+      });
+      this.interactor.add({
+        position: this.myTable,
+        radius: 2.0,
+        label: "Sit down and start",
+        enabled: () => this.step === 2,
+        onAct: () => this.startSession(),
+      });
 
-    await new Promise<void>((resolve) => {
+      game.ui.setObjective("Anu is handing out **kits** at the back.");
+      game.ui.toast("Kits: textbook, pencil, notebook, eraser", "");
+    }
+
+    // the picker has to start BEFORE the finish promise is awaited — awaiting
+    // first would park the stage forever and nothing would ever appear
+    const done = new Promise<void>((resolve) => {
       this.finish = resolve;
     });
+
+    // A 30-second demo cannot spend twenty of them walking to a table: the
+    // picker is the first thing on screen, and the sitting starts by itself.
+    if (this.opts.short) void this.shortFlow();
+
+    await done;
   }
 
   /* ------------------------------------------------------------------ props */
@@ -313,8 +334,106 @@ export class SeatingStage extends Stage {
 
   /* ------------------------------------------------------------------ flow */
 
-  private async collectKits() {
+  /**
+   * Take a child on. They are bonded to you for the year, so their name goes on
+   * the roster, their kit is yours to carry, and they walk to the sitting corner.
+   */
+  private adopt(kid: Seated) {
     const { ui, state, audio } = this.game;
+
+    this.chosen = kid;
+    state.teachKid = kid.def.id;
+    audio.pop();
+
+    const info = levelInfo(kid.def.level);
+    const name = kid.def.name;
+
+    ui.addRoster({
+      name,
+      age: kid.def.age,
+      colour: kid.def.colour,
+      tagline: info.label,
+      likes: kid.def.likes,
+      dislikes: kid.def.dislikes,
+      learning: info.summary,
+      strength: kid.def.strength,
+      insight: kid.def.topic,
+      approach: "your child for the year",
+    });
+
+    // the child walks over to your corner and sits down facing you
+    kid.seat.copyFrom(this.kidSpot);
+    kid.face = Math.PI;
+    kid.settling = true;
+
+    this.everyoneSettled = true;
+    this.kids.forEach((k) => {
+      k.settling = true;
+    });
+
+    return { info, name };
+  }
+
+  /** put the volunteer on their cushion, sitting opposite the child */
+  private seatPlayer() {
+    if (!this.player) return;
+    this.playerSeated = true;
+    this.player.setPosition(this.playerSpot);
+    this.player.facing = 0;
+  }
+
+  /**
+   * The 30-second cut: no corridor, no introductions, no walking. Pick a child
+   * from the whole room, open their pouch, sit down and teach one question.
+   */
+  private async shortFlow() {
+    const { ui } = this.game;
+    ui.setObjective("**Pick one child.** Fifteen are in the room.");
+
+    const id = await ui.pickOne({
+      kicker: "U&I · 30 seconds",
+      title: "Whose kit will you take?",
+      body:
+        "One volunteer teaches **one to three children**, sitting with them, 1:1. " +
+        "You take one of these fifteen — and they stay yours till March.",
+      items: KIDS.map((k) => ({
+        label: k.name,
+        sub: levelInfo(k.level).short,
+        colour: k.colour,
+        value: k.id,
+      })),
+    });
+
+    const kid = this.kids.find((k) => k.def.id === id);
+    if (!kid) {
+      ui.toast("Couldn't find that child in the room. Try again.", "bad", 2400);
+      void this.shortFlow();
+      return;
+    }
+
+    const { info, name } = this.adopt(kid);
+    this.step = 2;
+    this.seatPlayer();
+
+    // the pouch is the whole point of the cut, so it plays in full — every card
+    // is a click, and it is the only thing standing between quiet and the ask
+    await ui.pouch({
+      kicker: "U&I · the materials pouch",
+      title: `${name}'s pouch`,
+      body: `${name}'s name is written on it in marker. **One pouch, one child, the whole year.**`,
+      owner: name,
+      items: kitContents(kid.def.level),
+      cta: `Sit down with ${name}`,
+    });
+
+    ui.setObjective(`Teach ${name} — **${info.label}**.`);
+    ui.toast(`${name} · ${info.label}`, "good");
+
+    await this.startSession();
+  }
+
+  private async collectKits() {
+    const { ui, state } = this.game;
 
     await ui.dialogue({
       speaker: "Anu",
@@ -354,25 +473,7 @@ export class SeatingStage extends Stage {
       return;
     }
 
-    this.chosen = kid;
-    state.teachKid = kid.def.id;
-    audio.pop();
-
-    const info = levelInfo(kid.def.level);
-    const name = kid.def.name;
-
-    ui.addRoster({
-      name,
-      age: kid.def.age,
-      colour: kid.def.colour,
-      tagline: info.label,
-      likes: kid.def.likes,
-      dislikes: kid.def.dislikes,
-      learning: info.summary,
-      strength: kid.def.strength,
-      insight: kid.def.topic,
-      approach: "your child for the year",
-    });
+    const { info, name } = this.adopt(kid);
 
     await ui.dialogue({
       speaker: "Anu",
@@ -409,15 +510,6 @@ export class SeatingStage extends Stage {
     });
 
     // the child you picked walks over to your corner and sits down facing you
-    kid.seat.copyFrom(this.kidSpot);
-    kid.face = Math.PI;
-    kid.settling = true;
-
-    this.everyoneSettled = true;
-    this.kids.forEach((k) => {
-      k.settling = true;
-    });
-
     this.step = 2;
     this.pointAt(this.playerSpot, "Sit here");
     ui.setObjective(`Walk to your table and **sit down with ${name}**.`);
@@ -482,21 +574,7 @@ export class SeatingStage extends Stage {
     this.game.audio.pop();
 
     // sit down opposite the child
-    if (this.player) {
-      this.playerSeated = true;
-      this.player.setPosition(this.playerSpot);
-      this.player.facing = 0;
-    }
-
-    await ui.dialogue({
-      speaker: "Anu",
-      sub: "class leader",
-      initial: "R",
-      accent: "#8ff0e2",
-      text:
-        "'One thing before you start.' She crouches down. 'Normally you **plan this class in advance** — you read the book, choose the concept, print the worksheet.'\n\n" +
-        "'But it's day one of the year. Nobody has taught this child yet — **that's you, every week, till March.** So today you find out what they can do.'",
-    });
+    this.seatPlayer();
 
     if (!lesson) {
       await ui.dialogue({
@@ -508,6 +586,23 @@ export class SeatingStage extends Stage {
       this.finish();
       return;
     }
+
+    // The short cut is a taster, not a lesson plan: one recall question, one
+    // concept, one worksheet question, bye. Everything else is the full game.
+    if (this.opts.short) {
+      await this.shortSession(kid, name, info.label, lesson);
+      return;
+    }
+
+    await ui.dialogue({
+      speaker: "Anu",
+      sub: "class leader",
+      initial: "R",
+      accent: "#8ff0e2",
+      text:
+        "'One thing before you start.' She crouches down. 'Normally you **plan this class in advance** — you read the book, choose the concept, print the worksheet.'\n\n" +
+        "'But it's day one of the year. Nobody has taught this child yet — **that's you, every week, till March.** So today you find out what they can do.'",
+    });
 
     ui.setObjective(`Teach ${name} — **${info.label}**.`);
 
@@ -578,6 +673,40 @@ export class SeatingStage extends Stage {
       initial: "R",
       accent: "#8ff0e2",
       text: "'Books down, everyone up.'\n\n'They've been sitting for twenty minutes — **time to run it off**.'",
+    });
+
+    this.finish();
+  }
+
+  /** the trimmed 1:1 session used by the 30-second cut */
+  private async shortSession(kid: Seated, name: string, level: string, lesson: KidLesson) {
+    const { ui } = this.game;
+
+    ui.setObjective(`Teach ${name} — **${level}**.`);
+
+    // recap: what stuck from last week
+    await this.askQuestion(lesson.recap, name);
+
+    // the one new thing, cut to its two strongest beats
+    for (const beat of lesson.concept.beats.slice(0, 2)) {
+      await ui.dialogue({
+        speaker: this.game.you,
+        sub: lesson.concept.title,
+        initial: "→",
+        accent: "#ef6a4c",
+        text: beat,
+      });
+    }
+
+    // one worksheet question — the child's turn, in their voice
+    await this.askQuestion(lesson.worksheet[0], name);
+
+    await ui.dialogue({
+      speaker: name,
+      sub: level,
+      initial: name[0],
+      accent: kid.def.accent,
+      text: lesson.bye,
     });
 
     this.finish();

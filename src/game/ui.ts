@@ -1,6 +1,6 @@
 import type { Input } from "./input";
 import type { Audio } from "./audio";
-import type { Gender, Profile } from "./types";
+import type { Gender, GameMode, Profile } from "./types";
 import type { KitItem, MaterialIcon } from "./data/materials";
 import type { Vector3 } from "@babylonjs/core";
 
@@ -154,6 +154,29 @@ function materialCard(item: KitItem, tilt: number) {
 
 /* -------------------------------------------------------------------- types */
 
+export interface CampaignOptions {
+  kicker: string;
+  title: string;
+  body: string;
+  stats?: { label: string; value: string }[];
+  links: CampaignLink[];
+  footnote?: string;
+}
+
+export interface CampaignLink {
+  label: string;
+  note: string;
+  href: string;
+  /** the one link we actually want them to take */
+  primary?: boolean;
+}
+
+/** what the start screen hands back: who you are and which cut you want */
+export interface StartChoice {
+  profile: Profile;
+  mode: GameMode;
+}
+
 export interface DialogueOptions {
   speaker: string;
   sub?: string;
@@ -207,6 +230,7 @@ export class UI {
   private badgeNum = el("span", "num", "1");
   private badgeLabel = el("span", "label", "Showing Up");
   private dots: HTMLElement[] = [];
+  private dotsEl = el("div", "stage-dots");
   private objective = el("div", "objective");
   private chipRow = el("div", "top-right");
   private labelsLayer = el("div", "labels");
@@ -236,13 +260,12 @@ export class UI {
     this.root = document.getElementById("ui") as HTMLElement;
 
     const stageBadge = el("div", "stage-badge");
-    const dots = el("div", "stage-dots");
     for (let i = 0; i < 5; i++) {
       const dot = el("i");
       this.dots.push(dot);
-      dots.appendChild(dot);
+      this.dotsEl.appendChild(dot);
     }
-    stageBadge.append(this.badgeNum, this.badgeLabel, dots);
+    stageBadge.append(this.badgeNum, this.badgeLabel, this.dotsEl);
 
     const muteBtn = el("button", "chip clickable", "🔊 Sound");
     muteBtn.onclick = () => {
@@ -340,7 +363,7 @@ export class UI {
 
   /* ------------------------------------------------------------------ title */
 
-  async showTitle(): Promise<Profile> {
+  async showTitle(): Promise<StartChoice> {
     const screen = el("div", "title-screen");
     const inner = el("div", "title-inner");
 
@@ -392,11 +415,20 @@ export class UI {
 
     const cta = el("div", "cta");
     const start = el("button", "btn primary", "Step into the centre");
+    const quick = el("button", "btn quick", "⏱ 30-second version");
     const help = el("div", "keys-help");
     help.append(...richNodes("Move with **WASD** · **Shift** to run\nLook around by dragging the mouse"));
-    cta.append(start, help);
+    cta.append(start, quick, help);
 
-    inner.append(brand, h1, lede, setup, cta);
+    const modes = el("div", "mode-note");
+    modes.append(
+      ...richNodes(
+        "**Full walkthrough** — five chapters, about 20 minutes.\n" +
+          "**30-second version** — pick a child, open their kit, teach one question, play one round, then how to join in.",
+      ),
+    );
+
+    inner.append(brand, h1, lede, setup, cta, modes);
     screen.appendChild(inner);
     this.root.appendChild(screen);
     this.titleScreen = screen;
@@ -406,8 +438,8 @@ export class UI {
     });
     window.setTimeout(() => nameInput.focus(), 60);
 
-    const profile = await new Promise<Profile>((resolve) => {
-      start.onclick = () => {
+    return new Promise<StartChoice>((resolve) => {
+      const begin = (mode: GameMode) => {
         this.audio.init().then(() => this.audio.resume());
         screen.classList.add("hidden");
         window.setTimeout(() => {
@@ -415,11 +447,11 @@ export class UI {
           this.titleScreen = null;
         }, 520);
         this.pop();
-        resolve({ name: nameInput.value.trim() || "You", gender });
+        resolve({ profile: { name: nameInput.value.trim() || "You", gender }, mode });
       };
+      start.onclick = () => begin("full");
+      quick.onclick = () => begin("short");
     });
-
-    return profile;
   }
 
   dismissTitle() {
@@ -433,9 +465,19 @@ export class UI {
 
   /* ------------------------------------------------------------- stage info */
 
-  setStage(index: number, title: string) {
+  setStage(index: number, title: string, total = 5) {
     this.badgeNum.textContent = String(index);
     this.badgeLabel.textContent = title;
+    // the short cut only has three chapters, so the dot row is rebuilt for it
+    if (this.dots.length !== total) {
+      this.dots = [];
+      this.dotsEl.replaceChildren();
+      for (let i = 0; i < total; i++) {
+        const dot = el("i");
+        this.dots.push(dot);
+        this.dotsEl.appendChild(dot);
+      }
+    }
     this.dots.forEach((d, i) => d.classList.toggle("on", i < index));
   }
 
@@ -713,8 +755,11 @@ export class UI {
       b.append(el("span", "key num", String(i + 1)));
       const swatch = el("span", "swatch");
       if (item.colour) swatch.style.background = item.colour;
-      b.append(swatch, document.createTextNode(item.label));
-      if (item.sub) b.append(el("span", "pick-sub", item.sub));
+      // name over level, so a long level name never squeezes the child's name
+      const text = el("span", "pick-text");
+      text.append(el("span", "pick-name", item.label));
+      if (item.sub) text.append(el("span", "pick-sub", item.sub));
+      b.append(swatch, text);
       b.onmouseenter = () => this.audio.hover();
       buttons.push(b);
       grid.appendChild(b);
@@ -937,6 +982,92 @@ export class UI {
     window.setTimeout(() => layer.remove(), 280);
     this.pending--;
     await this.nextFrame();
+  }
+
+  /* ---------------------------------------------------------------- camppaign */
+
+  /**
+   * The last screen of the 30-second cut. Unlike `modal`, the buttons here are
+   * real links — the campaign page wants a donation, the volunteer page wants a
+   * person — so they are anchors the browser can open in a new tab.
+   */
+  async campaign(o: CampaignOptions): Promise<"replay"> {
+    this.pending++;
+    this.input.clearUiEdges();
+    this.setPrompt(null);
+
+    const layer = el("div", "campaign-layer");
+    const card = el("div", "campaign-card");
+
+    const head = el("div", "campaign-head");
+    const mark = el("div", "campaign-mark");
+    mark.appendChild(logoMark());
+    head.append(mark, el("div", "campaign-kicker", o.kicker));
+
+    const title = el("h2");
+    setRich(title, o.title);
+    card.append(head, title);
+
+    const body = el("p", "campaign-body");
+    setRich(body, o.body);
+    card.appendChild(body);
+
+    if (o.stats?.length) {
+      const row = el("div", "campaign-stats");
+      for (const s of o.stats) {
+        const cell = el("div", "campaign-stat");
+        cell.append(el("div", "val", s.value), el("div", "lbl", s.label));
+        row.appendChild(cell);
+      }
+      card.appendChild(row);
+    }
+
+    const links = el("div", "campaign-links");
+    for (const l of o.links) {
+      const a = el("a", `campaign-link${l.primary ? " primary" : ""}`.trim());
+      a.href = l.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.onmouseenter = () => this.audio.hover();
+      a.onclick = () => this.pop();
+      const text = el("div", "txt");
+      text.append(el("div", "label", l.label), el("div", "note", l.note));
+      a.append(text, el("span", "arrow", "→"));
+      links.appendChild(a);
+    }
+    card.appendChild(links);
+
+    if (o.footnote) {
+      const note = el("div", "campaign-footnote");
+      setRich(note, o.footnote);
+      card.appendChild(note);
+    }
+
+    const foot = el("div", "campaign-foot");
+    const replay = el("button", "btn clickable", "↻ Play it again");
+    replay.onmouseenter = () => this.audio.hover();
+    foot.appendChild(replay);
+    card.appendChild(foot);
+
+    layer.appendChild(card);
+    this.root.appendChild(layer);
+    // a frame apart from the append, or the fade-in transition never runs
+    await new Promise<void>((r) => window.setTimeout(r, 20));
+    layer.classList.add("show");
+
+    await new Promise<void>((resolve) => {
+      replay.onclick = () => {
+        this.pop();
+        resolve();
+      };
+    });
+
+    layer.classList.remove("show");
+    layer.classList.add("gone");
+    window.setTimeout(() => layer.remove(), 300);
+    this.pending--;
+    await this.nextFrame();
+    return "replay";
   }
 
   /* ------------------------------------------------------------------- menu */

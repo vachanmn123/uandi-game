@@ -89,6 +89,31 @@ Defined in `src/game/game.ts` → `CHAPTERS` / `makeStage()`.
 "add a full class simulation later" — that has since been **built**; do not
 re-introduce a "to be continued" placeholder.
 
+### The 30-second cut (campaign mode)
+
+`Game.mode` is `"full" | "short"`. The chapters live in `FULL_CHAPTERS` /
+`SHORT_CHAPTERS` in `game.ts`; `new SeatingStage(g, { short: true })` and
+`new PlayStage(g, { short: true })` switch behaviour, so there is one stage class
+per chapter, not a fork.
+
+| # | title | file | what happens |
+| --- | --- | --- | --- |
+| 1 | One Child, One Kit | `stage-seating.ts` (`short`) | picker first (all 15 eligible) → full pouch reveal → already seated → recap + 2 concept beats + 1 worksheet question + bye |
+| 2 | Answer Dash | `stage-play.ts` (`short`) | 3 rounds, 9-second clock, no stats report |
+| 3 | Join In | `stage-join.ts` | camera-fixed classroom + `UI.campaign()` popup |
+
+- Reached from the title screen's second button, from the continue menu, or
+  directly with **`?mode=short`** (skips the title, default profile).
+- **The short cut never touches `save.ts`** — `Game.saveNow()` and
+  `runChapters()` both check `mode`. Sharing the link must not clobber a
+  half-finished walkthrough.
+- The picker must be started *before* the stage's finish promise is awaited, or
+  the stage parks forever with nothing on screen (real bug, fixed in `start()`).
+- Pouch, lesson beats and the report card are all trimmed by opting into `short`
+  in the stage, never by editing the shared data files.
+- Campaign links (`data/campaign.ts`): fundraiser = the Ketto page, volunteer =
+  `uandi.org.in/volunteer`. Swapping the fundraiser there updates every link.
+
 ### Stage lifecycle contract (important)
 - Each stage extends `Stage` (`src/game/stage.ts`) and implements `start(): Promise<void>`.
 - **`start()` resolving means the chapter is over.** `Game.playStage()` then fades
@@ -133,8 +158,10 @@ src/
       kid-lessons.ts      15 hand-written 1:1 sessions (recap/concept/worksheet/bye)
       materials.ts        what's inside a child's pouch + the real cover paths
       fl.ts               FL level metadata + confidence
+      campaign.ts         campaign + volunteer URLs used by the short cut
       rounds.ts           Answer Dash questions
     stage-*.ts            the five chapters (see §3)
+    stage-join.ts         chapter 3 of the 30-second cut: the campaign popup
 ```
 
 ---
@@ -154,8 +181,9 @@ src/
 - `Esc` in play → same menu (Resume / Restart from the beginning).
 - Resuming a half-met classroom restores the roster and the already-greeted kids
   (green ✓ nameplates, attached to you).
-- **`?stage=arrival|meet|seating|play|debrief`** jumps to a chapter for QA. It
-  bypasses the save system and does not overwrite it.
+- `?stage=arrival|meet|seating|play|debrief` jumps to a chapter for QA. It
+  bypasses the save system and does not overwrite it. `?stage=campaign` renders the
+  short cut's final popup on its own; `?mode=short` runs the whole 30-second cut.
 
 `Game.restoreRoster()` rebuilds the kids roster from state on every chapter, so
 later chapters don't show `0 / 15`.

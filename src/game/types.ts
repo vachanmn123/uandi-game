@@ -4,6 +4,13 @@ export type Grade = "best" | "ok" | "bad";
 /** who the player is: they choose this once, at the door */
 export type Gender = "male" | "female";
 
+/**
+ * "full" is the five-chapter onboarding walkthrough. "short" is the 30-second
+ * campaign cut: pick a child, open their pouch, teach one sitting, dash, then
+ * the "join the movement" popup. It never touches the save file.
+ */
+export type GameMode = "full" | "short";
+
 export interface Profile {
   name: string;
   gender: Gender;

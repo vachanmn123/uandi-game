@@ -1,5 +1,6 @@
 import { Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
 import { Stage, type CameraSetup } from "./stage";
+import type { Game } from "./game";
 import { buildClassroom, type RoomInfo } from "./build/classroom";
 import { animateRig, buildCharacter, turnToward, type Rig } from "./build/characters";
 import { Player } from "./player";
@@ -10,6 +11,14 @@ import { levelConfidence } from "./data/fl";
 import { makeCanvasTexture, redrawTexture, roundRect } from "./build/materials";
 
 const ROUND_TIME = 13;
+
+/** the 30-second cut: three rounds, and a shorter clock so it cannot drag */
+const SHORT_ROUNDS = 3;
+const SHORT_ROUND_TIME = 9;
+
+export interface PlayOptions {
+  short?: boolean;
+}
 
 interface Tile {
   root: TransformNode;
@@ -48,9 +57,15 @@ export class PlayStage extends Stage {
   private timer = ROUND_TIME;
   private active = false;
   private roundDone!: () => void;
-  private scoreChip: { setText: (t: string) => void } | null = null;
+  private scoreChip: { setText: (t: string) => void; remove: () => void } | null = null;
   /** index of the mat the player locked this round, -1 if none */
   private lockedTile = -1;
+  private rounds = ROUNDS;
+  private roundTime = ROUND_TIME;
+
+  constructor(game: Game, private opts: PlayOptions = {}) {
+    super(game);
+  }
 
   cameraSetup(): CameraSetup {
     return {
@@ -66,6 +81,11 @@ export class PlayStage extends Stage {
     const game = this.game;
     this.room = buildClassroom(game.scene, this.root);
     game.audio.startAmbience();
+
+    if (this.opts.short) {
+      this.rounds = ROUNDS.slice(0, SHORT_ROUNDS);
+      this.roundTime = SHORT_ROUND_TIME;
+    }
 
     this.player = new Player(game.scene, {
       position: new Vector3(0.4, 0, 0.2),
@@ -86,10 +106,12 @@ export class PlayStage extends Stage {
       sub: "class leader",
       initial: "R",
       accent: "#8ff0e2",
-      text:
-        "'Books down, everyone up. **Answer Dash.**'\n\n" +
-        "'A question goes on the board, four answers on the floor, and I want to see **legs moving**.'\n\n" +
-        "'Volunteers play too. Get to a mat and lock it in before the timer dies.'",
+      text: this.opts.short
+        ? "'Books down, everyone up. **Answer Dash.**'\n\n" +
+          "'Question on the board, answers on the floor. Get to a mat before the timer dies.'"
+        : "'Books down, everyone up. **Answer Dash.**'\n\n" +
+          "'A question goes on the board, four answers on the floor, and I want to see **legs moving**.'\n\n" +
+          "'Volunteers play too. Get to a mat and lock it in before the timer dies.'",
     });
 
     await this.loopRounds();
@@ -234,8 +256,8 @@ export class PlayStage extends Stage {
   }
 
   private async loopRounds() {
-    for (let r = 0; r < ROUNDS.length; r++) {
-      await this.playRound(ROUNDS[r], r);
+    for (let r = 0; r < this.rounds.length; r++) {
+      await this.playRound(this.rounds[r], r);
     }
   }
 
@@ -243,7 +265,7 @@ export class PlayStage extends Stage {
     const { ui } = this.game;
 
     this.tiles.forEach((_, i) => this.setTile(i, round.options[i], "idle"));
-    ui.setQuiz(`Round ${index + 1} of ${ROUNDS.length} · ${round.topic}`, round.prompt);
+    ui.setQuiz(`Round ${index + 1} of ${this.rounds.length} · ${round.topic}`, round.prompt);
     ui.showQuiz(true);
 
     // kids pick a mat, weighted by how confident they are academically
@@ -260,7 +282,7 @@ export class PlayStage extends Stage {
 
     this.active = true;
     this.lockedTile = -1;
-    this.timer = ROUND_TIME;
+    this.timer = this.roundTime;
 
     await new Promise<void>((resolve) => {
       this.roundDone = resolve;
@@ -284,7 +306,7 @@ export class PlayStage extends Stage {
 
     let feedback = "";
     if (locked === round.answer) {
-      const speedBonus = Math.max(0, Math.round((this.timer / ROUND_TIME) * 25));
+      const speedBonus = Math.max(0, Math.round((this.timer / this.roundTime) * 25));
       const crowd = correctKids * 15;
       const gained = 100 + speedBonus + crowd;
       this.game.state.score += gained;
@@ -304,7 +326,7 @@ export class PlayStage extends Stage {
     }
 
     this.game.state.rounds++;
-    this.game.ui.setQuiz(`Round ${index + 1} of ${ROUNDS.length} · ${round.topic}`, round.prompt);
+    this.game.ui.setQuiz(`Round ${index + 1} of ${this.rounds.length} · ${round.topic}`, round.prompt);
     this.game.ui.setFeedback(feedback);
     this.game.ui.setTimer(0, true);
 
@@ -330,7 +352,7 @@ export class PlayStage extends Stage {
 
     if (this.active) {
       this.timer -= dt;
-      game.ui.setTimer(this.timer / ROUND_TIME, this.timer < 4);
+      game.ui.setTimer(this.timer / this.roundTime, this.timer < 4);
       if (this.timer <= 0) {
         this.lockedTile = -1;
         this.active = false;
@@ -371,6 +393,12 @@ export class PlayStage extends Stage {
     const { ui, state } = this.game;
     const accuracy = Math.round((state.correct / Math.max(1, state.rounds)) * 100);
     this.game.audio.cheer();
+
+    // the short cut ends on the campaign popup, not on a stats report
+    if (this.opts.short) {
+      ui.toast(`${state.score} points · ${accuracy}% of rounds`, "good", 2400);
+      return;
+    }
 
     const best = KIDS.reduce((a, b) => (levelConfidence(a.level) > levelConfidence(b.level) ? a : b));
     const worst = KIDS.reduce((a, b) => (levelConfidence(a.level) < levelConfidence(b.level) ? a : b));
