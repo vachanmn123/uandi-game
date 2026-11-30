@@ -2,7 +2,7 @@ import { MeshBuilder, Vector3 } from "@babylonjs/core";
 import { Stage, type CameraSetup } from "./stage";
 import type { Game } from "./game";
 import { buildClassroom, type RoomInfo } from "./build/classroom";
-import { buildCharacter, turnToward, type Rig } from "./build/characters";
+import { animateRig, buildCharacter, turnToward, type Rig } from "./build/characters";
 import { Player } from "./player";
 import { Interactor } from "./interact";
 import { KIDS } from "./data/kids";
@@ -22,6 +22,10 @@ interface Seated {
   phase: number;
   hopT: number;
   settling: boolean;
+  /** where the kid is running to while the room is still milling about */
+  wander: Vector3;
+  retarget: number;
+  speed: number;
 }
 
 /** floor-sitting pose: hips down, legs folded forward */
@@ -45,18 +49,24 @@ function sitPose(rig: Rig, dt: number, phase: number, hopT: number) {
 const HAIR = ["bun", "cap", "short", "long", "curly"] as const;
 
 export interface SeatingOptions {
-  /** the 30-second cut: pick a child straight away, no walking, one question */
+  /**
+   * The 30-second cut: you walk in and meet the kids where they're playing, and
+   * the first one you talk to is the one you teach. No picker menu, no dash.
+   */
   short?: boolean;
 }
 
 export class SeatingStage extends Stage {
-  readonly meta = { index: 3, title: "Kits & Seating" };
+  readonly meta: { index: number; title: string };
 
   private room!: RoomInfo;
   private kids: Seated[] = [];
   private interactor = new Interactor();
   private step = 0;
   private chosen: Seated | null = null;
+  /** the kid you're mid-conversation with, so they stop and face you */
+  private talkingTo: Seated | null = null;
+  private tmp = new Vector3();
   private kitTable = new Vector3(-1.0, 0, -4.4);
   private myTable = new Vector3(4.6, 0, 1.2);
   private playerSpot = new Vector3(4.6, 0, 0.15);
@@ -72,6 +82,8 @@ export class SeatingStage extends Stage {
 
   constructor(game: Game, private opts: SeatingOptions = {}) {
     super(game);
+    // the short cut opens with meeting a kid, not with the kits table
+    this.meta = { index: 3, title: opts.short ? "Meet Your Child" : "Kits & Seating" };
   }
 
   cameraSetup(): CameraSetup {
@@ -89,8 +101,13 @@ export class SeatingStage extends Stage {
     this.room = buildClassroom(game.scene, this.root);
     game.audio.startAmbience();
 
+    // The short cut starts at the door, like walking into a real centre: the
+    // kids are already playing and you go and find one. The full game has you
+    // walk in during chapter 2, so it starts you by the kits instead.
     this.player = new Player(game.scene, {
-      position: new Vector3(5.2, 0, 3.4),
+      position: this.opts.short
+        ? new Vector3(this.room.door.x, 0, this.room.door.z - 1.6)
+        : new Vector3(5.2, 0, 3.4),
       onStep: () => game.audio.step(),
       hairStyle: game.playerHair,
     });
@@ -102,7 +119,30 @@ export class SeatingStage extends Stage {
     this.seatKids();
     this.buildLeaders();
 
-    if (!this.opts.short) {
+    // sitting down is the same gesture in both cuts
+    this.interactor.add({
+      position: this.myTable,
+      radius: 2.0,
+      label: "Sit down and start",
+      enabled: () => this.step === 2,
+      onAct: () => this.startSession(),
+    });
+
+    if (this.opts.short) {
+      // every child is approachable, and the first one you talk to is yours
+      for (const kid of this.kids) {
+        this.interactor.add({
+          position: () => kid.rig.root.position,
+          radius: 2.15,
+          label: `Say hi to ${kid.def.name}`,
+          enabled: () => this.chosen === null,
+          onAct: () => this.meetKid(kid),
+        });
+      }
+
+      game.ui.setObjective("**Go and meet a kid.** Walk up to someone and press `E`.");
+      game.ui.toast("Fifteen kids. One room.", "");
+    } else {
       this.pointAt(this.kitTable, "Kits");
 
       this.interactor.add({
@@ -112,29 +152,14 @@ export class SeatingStage extends Stage {
         enabled: () => this.step === 0,
         onAct: () => this.collectKits(),
       });
-      this.interactor.add({
-        position: this.myTable,
-        radius: 2.0,
-        label: "Sit down and start",
-        enabled: () => this.step === 2,
-        onAct: () => this.startSession(),
-      });
 
       game.ui.setObjective("Anu is handing out **kits** at the back.");
       game.ui.toast("Kits: textbook, pencil, notebook, eraser", "");
     }
 
-    // the picker has to start BEFORE the finish promise is awaited — awaiting
-    // first would park the stage forever and nothing would ever appear
-    const done = new Promise<void>((resolve) => {
+    await new Promise<void>((resolve) => {
       this.finish = resolve;
     });
-
-    // A 30-second demo cannot spend twenty of them walking to a table: the
-    // picker is the first thing on screen, and the sitting starts by itself.
-    if (this.opts.short) void this.shortFlow();
-
-    await done;
   }
 
   /* ------------------------------------------------------------------ props */
@@ -306,6 +331,9 @@ export class SeatingStage extends Stage {
         phase: Math.random() * 6,
         hopT: Math.random() * 2,
         settling: false,
+        wander: rig.root.position.clone(),
+        retarget: Math.random() * 1.5,
+        speed: 1.8 * def.energy,
       });
     });
   }
@@ -383,53 +411,60 @@ export class SeatingStage extends Stage {
   }
 
   /**
-   * The 30-second cut: no corridor, no introductions, no walking. Pick a child
-   * from the whole room, open their pouch, sit down and teach one question.
+   * The 30-second cut's way in: you walk up to a kid in the middle of the room
+   * and say hi. The first child you speak to is the one you teach — there is no
+   * menu, because choosing by walking is the point of a game and not a form.
    */
-  private async shortFlow() {
+  private async meetKid(kid: Seated) {
     const { ui } = this.game;
-    ui.setObjective("**Pick one child.** Fifteen are in the room.");
+    if (this.chosen) return;
 
-    const id = await ui.pickOne({
-      kicker: "U&I · 30 seconds",
-      title: "Whose kit will you take?",
-      body:
-        "One volunteer teaches **one to three children**, sitting with them, 1:1. " +
-        "You take one of these fifteen — and they stay yours till March.",
-      items: KIDS.map((k) => ({
-        label: k.name,
-        sub: levelInfo(k.level).short,
-        colour: k.colour,
-        value: k.id,
-      })),
+    const def = kid.def;
+    // the kid stops, turns to you, and answers in their own voice
+    this.talkingTo = kid;
+    await ui.dialogue({
+      speaker: def.name,
+      sub: `${def.age} years old · ${def.tagline}`,
+      initial: def.name[0],
+      accent: def.accent,
+      text: def.greet,
+      focus: kid.rig.root.position.add(new Vector3(0, 1.05, 0)),
     });
-
-    const kid = this.kids.find((k) => k.def.id === id);
-    if (!kid) {
-      ui.toast("Couldn't find that child in the room. Try again.", "bad", 2400);
-      void this.shortFlow();
-      return;
-    }
+    this.talkingTo = null;
 
     const { info, name } = this.adopt(kid);
-    this.step = 2;
-    this.seatPlayer();
 
-    // the pouch is the whole point of the cut, so it plays in full — every card
-    // is a click, and it is the only thing standing between quiet and the ask
+    // the leader finds their pouch and it is yours — the child walks to the
+    // sitting corner while you look through it
     await ui.pouch({
       kicker: "U&I · the materials pouch",
       title: `${name}'s pouch`,
       body: `${name}'s name is written on it in marker. **One pouch, one child, the whole year.**`,
       owner: name,
-      items: kitContents(kid.def.level),
+      items: kitContents(def.level),
       cta: `Sit down with ${name}`,
     });
 
-    ui.setObjective(`Teach ${name} — **${info.label}**.`);
+    this.step = 2;
+    this.pointAt(this.playerSpot, `Sit with ${name}`);
+    ui.setObjective(`Walk to the mat and **sit down with ${name}**.`);
     ui.toast(`${name} · ${info.label}`, "good");
+  }
 
-    await this.startSession();
+  /** pick a new place for a still-unclaimed kid to run to */
+  private pickWander(kid: Seated) {
+    const b = this.room.bounds;
+    const pos = kid.rig.root.position;
+    // runners cross the room; everyone else mills about close by
+    const span = kid.def.behaviour === "runner" ? 6 : 2.6;
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+    kid.wander.set(
+      clamp(pos.x + (Math.random() - 0.5) * span * 2, b.minX + 0.6, b.maxX - 0.6),
+      0,
+      clamp(pos.z + (Math.random() - 0.5) * span * 2, b.minZ + 0.6, b.maxZ - 0.6),
+    );
+    kid.retarget = 1.2 + Math.random() * 1.8;
   }
 
   private async collectKits() {
@@ -743,6 +778,26 @@ export class SeatingStage extends Stage {
       const pos = kid.rig.root.position;
       kid.phase += dt;
 
+      // while a dialogue is open the room holds still; the kid you're talking to
+      // turns to you, everyone else just breathes
+      if (paused) {
+        if (kid.settling) {
+          sitPose(kid.rig, dt, kid.phase, 0);
+        } else {
+          animateRig(kid.rig, dt, { speed: 0 });
+          if (kid === this.talkingTo) {
+            const dx = player.position.x - pos.x;
+            const dz = player.position.z - pos.z;
+            kid.rig.root.rotation.y = turnToward(
+              kid.rig.root.rotation.y,
+              Math.atan2(dx, dz),
+              Math.min(1, 6 * dt),
+            );
+          }
+        }
+        continue;
+      }
+
       if (kid.settling) {
         const d = kid.seat.subtract(pos);
         d.y = 0;
@@ -763,6 +818,57 @@ export class SeatingStage extends Stage {
           if (kid.hopT > 0) kid.hopT -= dt;
           sitPose(kid.rig, dt, kid.phase, kid.hopT);
         }
+      } else if (this.opts.short) {
+        // still playing: the room is full of kids running about until one of
+        // them is picked. They never track you — a child on a leash was
+        // explicitly rejected in chapter 2 and reads just as wrong here.
+        kid.retarget -= dt;
+        const dir = this.tmp.copyFrom(kid.wander).subtractInPlace(pos);
+        dir.y = 0;
+        const dist = dir.length();
+        if (dist < 0.15 || kid.retarget <= 0) this.pickWander(kid);
+
+        let step = 0;
+        if (dist > 0.12) {
+          dir.scaleInPlace(1 / dist);
+          step = Math.min(dist, kid.speed * dt);
+          pos.x += dir.x * step;
+          pos.z += dir.z * step;
+          kid.rig.root.rotation.y = turnToward(
+            kid.rig.root.rotation.y,
+            Math.atan2(dir.x, dir.z),
+            Math.min(1, 10 * dt),
+          );
+        }
+
+        // a little personal space from the volunteer
+        const dx = pos.x - player.position.x;
+        const dz = pos.z - player.position.z;
+        const pd = Math.hypot(dx, dz);
+        if (pd < 0.65 && pd > 0.001) {
+          pos.x += (dx / pd) * (0.65 - pd);
+          pos.z += (dz / pd) * (0.65 - pd);
+        }
+        pos.x = Math.min(this.room.bounds.maxX, Math.max(this.room.bounds.minX, pos.x));
+        pos.z = Math.min(this.room.bounds.maxZ, Math.max(this.room.bounds.minZ, pos.z));
+
+        // the occasional jump — these are children, after all
+        if (kid.hopT <= 0 && Math.random() < dt * 0.3) kid.hopT = 0.42;
+        let hopY = 0;
+        if (kid.hopT > 0) {
+          kid.hopT -= dt;
+          // only a short countdown is a real hop; the initial random one is a
+          // stagger and must not push the rig through the floor
+          if (kid.hopT > 0 && kid.hopT < 0.42) {
+            hopY = Math.sin((1 - kid.hopT / 0.42) * Math.PI) * 0.3;
+          }
+        }
+
+        animateRig(kid.rig, dt, {
+          speed: step > 0.001 ? Math.min(1.3, step / (dt * 1.8)) : 0,
+          hopY,
+          lean: 0.08,
+        });
       } else {
         // still standing around, waiting for the kits
         kid.rig.root.rotation.y = Math.sin(kid.phase * 0.7) * 0.6 + kid.face;
@@ -771,8 +877,6 @@ export class SeatingStage extends Stage {
         kid.rig.legR.rotation.x *= 0.9;
         kid.rig.root.position.y = 0;
       }
-
-      if (paused && kid.settling) sitPose(kid.rig, dt, kid.phase, 0);
     }
   }
 }

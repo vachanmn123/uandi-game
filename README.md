@@ -35,17 +35,22 @@ version**) and on the continue menu, and it is the link you share:
 https://…/?mode=short
 ```
 
-`?mode=short` skips the title entirely (default name, female/akka) and runs three
+`?mode=short` skips the title entirely (default name, female/akka) and runs two
 chapters instead of five:
 
-1. **One Child, One Kit** — the picker is the first thing on screen, all fifteen
-   kids eligible (no corridor, no introductions, no walking). Pick one → their
-   **materials pouch** in full, card by card → you are already sitting opposite
-   them.
-2. **Answer Dash** — three rounds on a 9-second clock instead of five rounds at 13.
-3. **Join In** — the ask. A campaign card with **Support the campaign** (the U&I
+1. **Meet Your Child** — you start at the class door and the room is already
+   full of kids running around. Walk up to anyone and press `E`: **the first
+   child you speak to is the one you teach.** They say hello in their own voice,
+   the leader puts *their* **materials pouch** in your hands (open it, card by
+   card), and they walk to the sitting corner while you look through it. Then you
+   walk to the mat, sit down, and teach one trimmed sitting — recap, two concept
+   beats, one worksheet question, bye.
+2. **Join In** — the ask. A campaign card with **Support the campaign** (the U&I
    fundraiser), **Become a volunteer**, and **See what U&I does**, plus *Play it
    again*, which reloads `?mode=short`.
+
+There is no Answer Dash in this cut: walking to a kid and to your mat is the
+game, and a menu would have been the boring way to choose.
 
 The short cut **never reads or writes the save file**, so it can't overwrite a
 half-finished walkthrough. The campaign links live in one place:

@@ -31,12 +31,12 @@ const FULL_CHAPTERS: ChapterDef[] = [
 ];
 
 /**
- * The 30-second cut: no corridor, no introductions, no debrief. Straight into a
- * child's kit, one sitting of teaching, the dash, then the ask.
+ * The 30-second cut: no corridor, no introductions, no dash, no debrief. Walk
+ * into the room, meet a kid where they're playing, open their kit, teach one
+ * sitting — then the ask.
  */
 const SHORT_CHAPTERS: ChapterDef[] = [
-  { title: "One Child, One Kit", make: (g) => new SeatingStage(g, { short: true }) },
-  { title: "Answer Dash", make: (g) => new PlayStage(g, { short: true }) },
+  { title: "Meet Your Child", make: (g) => new SeatingStage(g, { short: true }) },
   { title: "Join In", make: (g) => new CampaignStage(g) },
 ];
 

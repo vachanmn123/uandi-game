@@ -92,23 +92,25 @@ re-introduce a "to be continued" placeholder.
 ### The 30-second cut (campaign mode)
 
 `Game.mode` is `"full" | "short"`. The chapters live in `FULL_CHAPTERS` /
-`SHORT_CHAPTERS` in `game.ts`; `new SeatingStage(g, { short: true })` and
-`new PlayStage(g, { short: true })` switch behaviour, so there is one stage class
-per chapter, not a fork.
+`SHORT_CHAPTERS` in `game.ts`; `new SeatingStage(g, { short: true })` switches
+behaviour, so there is one stage class per chapter, not a fork.
 
 | # | title | file | what happens |
 | --- | --- | --- | --- |
-| 1 | One Child, One Kit | `stage-seating.ts` (`short`) | picker first (all 15 eligible) → full pouch reveal → already seated → recap + 2 concept beats + 1 worksheet question + bye |
-| 2 | Answer Dash | `stage-play.ts` (`short`) | 3 rounds, 9-second clock, no stats report |
-| 3 | Join In | `stage-join.ts` | camera-fixed classroom + `UI.campaign()` popup |
+| 1 | Meet Your Child | `stage-seating.ts` (`short`) | you spawn at the **door**, fifteen kids are already running around → the first kid you `E` becomes yours (their `greet` line, then **their** pouch) → walk to the mat, sit → recap + 2 concept beats + 1 worksheet question + bye |
+| 2 | Join In | `stage-join.ts` | camera-fixed classroom + `UI.campaign()` popup |
 
 - Reached from the title screen's second button, from the continue menu, or
   directly with **`?mode=short`** (skips the title, default profile).
 - **The short cut never touches `save.ts`** — `Game.saveNow()` and
   `runChapters()` both check `mode`. Sharing the link must not clobber a
   half-finished walkthrough.
-- The picker must be started *before* the stage's finish promise is awaited, or
-  the stage parks forever with nothing on screen (real bug, fixed in `start()`).
+- **There is no Answer Dash in the short cut.** Choosing a child by walking up to
+  them is the interactive part; a menu picker was explicitly rejected as boring.
+  `PlayStage` has no `short` mode any more — don't re-add one by reflex.
+- The short cut reuses `SeatingStage`, so the kid wander (in `update()`), the
+  per-kid `Say hi to X` interactors and the door spawn are all gated on
+  `this.opts.short`. The full game still starts by the kits table.
 - Pouch, lesson beats and the report card are all trimmed by opting into `short`
   in the stage, never by editing the shared data files.
 - Campaign links (`data/campaign.ts`): fundraiser = the Ketto page, volunteer =
