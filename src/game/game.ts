@@ -22,6 +22,20 @@ interface ChapterDef {
   make: (game: Game) => Stage;
 }
 
+/**
+ * Links that start the 30-second cut.
+ *
+ * `?qr` is the one to print: a bare flag needs no value, so the URL a phone has
+ * to scan stays short enough for a poster or a table card. The others are
+ * conveniences — `?mode=short` reads better in prose, `?short` in a hurry.
+ */
+const SHORT_CUT_FLAGS = ["qr", "short"] as const;
+
+function isShortCutLink(params: URLSearchParams): boolean {
+  if (params.get("mode") === "short") return true;
+  return SHORT_CUT_FLAGS.some((flag) => params.has(flag));
+}
+
 const FULL_CHAPTERS: ChapterDef[] = [
   { title: "Showing Up", make: (g) => new ArrivalStage(g) },
   { title: "Meeting the Kids", make: (g) => new MeetStage(g) },
@@ -146,10 +160,11 @@ export class Game {
       return;
     }
 
-    // Campaign share link: ?mode=short runs the 30-second cut with a default
-    // profile and never reads or writes the save file. Straight in, no title —
-    // the whole point of a 30-second link is that it does not open with a form.
-    if (params.get("mode") === "short") {
+    // Campaign / QR link: ?qr (or ?short, or ?mode=short) runs the 30-second
+    // cut with a default profile and never reads or writes the save file.
+    // Straight in, no title — the whole point of a 30-second link is that it
+    // does not open with a form.
+    if (isShortCutLink(params)) {
       this.mode = "short";
       this.chapter = 1;
       this.syncAddress();

@@ -29,11 +29,17 @@ Level textbooks and topic blurbs (`src/game/data/fl.ts`) are placeholders.
 
 A campaign cut of the same game, for people who will not sit through twenty
 minutes. It is offered as a second button on the title screen (**⏱ 30-second
-version**) and on the continue menu, and it is the link you share:
+version**) and on the continue menu, and it is the link you share — or print as a
+QR code:
 
 ```text
-https://…/?mode=short
+https://…/?qr          # the one to print — shortest URL a phone can scan
+https://…/?mode=short  # exactly the same, reads better in prose
 ```
+
+`?qr` and `?short` are bare flags: no value, no tracking params, nothing to
+typo when you are generating the code. All three land in the same place and skip
+the title screen.
 
 `?mode=short` skips the title entirely (default name, female/akka) and runs two
 chapters instead of five:

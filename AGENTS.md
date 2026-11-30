@@ -101,7 +101,10 @@ behaviour, so there is one stage class per chapter, not a fork.
 | 2 | Join In | `stage-join.ts` | camera-fixed classroom + `UI.campaign()` popup |
 
 - Reached from the title screen's second button, from the continue menu, or
-  directly with **`?mode=short`** (skips the title, default profile).
+  directly with **`?qr`** / **`?short`** / **`?mode=short`** (all bare-flag
+  aliases, parsed by `isShortCutLink()` in `game.ts`; they skip the title and
+  use the default profile). `?qr` is the one printed on QR codes — keep it short
+  and value-free so a generated code stays low-density.
 - **The short cut never touches `save.ts`** — `Game.saveNow()` and
   `runChapters()` both check `mode`. Sharing the link must not clobber a
   half-finished walkthrough.
@@ -183,9 +186,10 @@ src/
 - `Esc` in play → same menu (Resume / Restart from the beginning).
 - Resuming a half-met classroom restores the roster and the already-greeted kids
   (green ✓ nameplates, attached to you).
-- `?stage=arrival|meet|seating|play|debrief` jumps to a chapter for QA. It
+- **`?stage=arrival|meet|seating|play|debrief`** jumps to a chapter for QA. It
   bypasses the save system and does not overwrite it. `?stage=campaign` renders the
-  short cut's final popup on its own; `?mode=short` runs the whole 30-second cut.
+  short cut's final popup on its own; `?qr` (or `?mode=short`) runs the whole
+  30-second cut, exactly as a scanned code would.
 
 `Game.restoreRoster()` rebuilds the kids roster from state on every chapter, so
 later chapters don't show `0 / 15`.
